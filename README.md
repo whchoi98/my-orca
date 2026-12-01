@@ -18,10 +18,10 @@ This project deploys the headless server (`orca-ide serve`) of [Orca](https://gi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/infographic/build/05-architecture-en_16x9_dark.png">
-  <img src="docs/infographic/build/05-architecture-en_16x9_light.png" alt="Architecture in detail: the access path from the browser through CloudFront, the ALB and the listener rules to orca-serve on a private EC2 instance, the password gate with its KeyValueStore and the header value in Secrets Manager, the deployment and pairing link path through CloudFormation, Lambda and Systems Manager, and the outbound path through the NAT Gateway, with the six steps from deployment to access, the differences between the two deployment modes, the values set in the code and the access limits at each boundary">
+  <img src="docs/infographic/build/05-architecture-en_16x9_light.png" alt="Architecture in detail: the access path from the browser and the optional desktop app through CloudFront, with the optional AWS WAF web ACL in front of it, the ALB and the listener rules to orca-serve on a private EC2 instance, the password gate with its KeyValueStore and the header value in Secrets Manager, the deployment and pairing link path through CloudFormation, Lambda and Systems Manager, and the outbound path through the NAT Gateway, with the six steps from deployment to access, the differences between the two deployment modes, the values set in the code and the access limits at each boundary">
 </picture>
 
-Access takes two steps. The CloudFront password gate asks for the access password, and then Orca pairing approves each browser as a device. The origin accepts only CloudFront: the ALB admits the CloudFront prefix list and a random `X-Custom-Secret` header, and the EC2 instance sits in a private subnet.
+Access takes two steps. The CloudFront password gate asks for the access password, and then Orca pairing approves each browser as a device. As an option the desktop Orca app connects too: its WebSocket passes the gate without the cookie, and an AWS WAF web ACL at CloudFront limits the requests per IP address. The origin accepts only CloudFront: the ALB admits the CloudFront prefix list and a random `X-Custom-Secret` header, and the EC2 instance sits in a private subnet.
 
 There are two deployment modes, and each one deploys with AWS CDK or with Terraform. One server takes one deployment from one tool.
 
@@ -114,7 +114,7 @@ bash deploy_orca.sh     # Numbered menus: region, VPC (new or existing), instanc
 2. Set the access password on the first page, or log in when the password was given at deploy time.
 3. The browser is paired and the Orca screen opens. After that, open only the CloudFront URL.
 
-The pairing link is access to the server itself. Treat it like a password.
+The pairing link is access to the server itself. Treat it like a password. To connect the desktop Orca app, see [Pair the desktop app](docs/usage.md#pair-the-desktop-app).
 
 | Task | Command |
 |---|---|
@@ -213,10 +213,10 @@ This project does not include a LICENSE file. No license has been chosen.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/infographic/build/05-architecture_16x9_dark.png">
-  <img src="docs/infographic/build/05-architecture_16x9_light.png" alt="상세 아키텍처: 브라우저에서 CloudFront, ALB, 리스너 규칙을 거쳐 Private EC2의 orca-serve에 이르는 접속 경로, 암호 게이트와 KeyValueStore, Secrets Manager의 헤더 값, CloudFormation과 Lambda와 Systems Manager를 거치는 배포와 페어링 링크 조회 경로, NAT Gateway로 나가는 경로, 그리고 배포부터 접속까지의 여섯 단계와 두 배포 방식의 차이, 코드에 정한 값, 경계별 접근 제한">
+  <img src="docs/infographic/build/05-architecture_16x9_light.png" alt="상세 아키텍처: 브라우저와 선택 사항인 데스크톱 앱에서 CloudFront(선택 사항인 AWS WAF web ACL 포함), ALB, 리스너 규칙을 거쳐 Private EC2의 orca-serve에 이르는 접속 경로, 암호 게이트와 KeyValueStore, Secrets Manager의 헤더 값, CloudFormation과 Lambda와 Systems Manager를 거치는 배포와 페어링 링크 조회 경로, NAT Gateway로 나가는 경로, 그리고 배포부터 접속까지의 여섯 단계와 두 배포 방식의 차이, 코드에 정한 값, 경계별 접근 제한">
 </picture>
 
-접속은 두 단계입니다. CloudFront 암호 게이트가 접속 암호를 확인하고 그다음에 Orca 페어링이 브라우저마다 디바이스 승인을 합니다. 오리진은 CloudFront만 받습니다. ALB는 CloudFront prefix list와 랜덤 `X-Custom-Secret` 헤더만 통과시키고 EC2는 Private Subnet에 있습니다.
+접속은 두 단계입니다. CloudFront 암호 게이트가 접속 암호를 확인하고 그다음에 Orca 페어링이 브라우저마다 디바이스 승인을 합니다. 옵션을 주면 데스크톱 Orca 앱도 붙습니다. 앱의 WebSocket은 쿠키 없이 게이트를 지나고 CloudFront의 AWS WAF web ACL이 IP 주소당 요청 수를 제한합니다. 오리진은 CloudFront만 받습니다. ALB는 CloudFront prefix list와 랜덤 `X-Custom-Secret` 헤더만 통과시키고 EC2는 Private Subnet에 있습니다.
 
 배포 방식은 두 가지이고 각각 AWS CDK나 Terraform으로 배포합니다. 한 서버에는 한 도구의 배포 하나만 붙입니다.
 
@@ -309,7 +309,7 @@ bash deploy_orca.sh     # 번호 메뉴: 리전, VPC(새로 만들기 또는 기
 2. 첫 화면에서 접속 암호를 정합니다. 배포 때 암호를 줬으면 로그인합니다.
 3. 브라우저가 페어링되고 Orca 화면이 열립니다. 그 뒤로는 CloudFront 주소만 엽니다.
 
-페어링 링크는 서버 접근 권한 그 자체입니다. 암호처럼 다룹니다.
+페어링 링크는 서버 접근 권한 그 자체입니다. 암호처럼 다룹니다. 데스크톱 Orca 앱을 연결하는 방법은 [데스크톱 앱 페어링](docs/usage.md#데스크톱-앱-페어링)에 있습니다.
 
 | 할 일 | 명령 |
 |---|---|

@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add numbered menus to both deployment scripts for the region, the VPC (a new one or one of the VPCs in the account) and the instance type, with a check of the subnets of an existing VPC before the deployment
 - Add four figures to the README, the architecture document and the upgrade runbook: access path and protection layers, the two deployment modes, the first access procedure and the upgrade procedure
 - Add the `install-orca` skill for Claude Code, which checks the tools and the account, asks for the deployment choices, shows what will be created and deploys after approval
-- Add a detailed architecture figure to the README and the architecture document: twenty components on one map with the access path, the password gate, the deployment path and the outbound path
+- Add a detailed architecture figure to the README and the architecture document: twenty-two components on one map with the access path, the password gate, the deployment path and the outbound path
 - Add `--allow-native-clients` to `deploy_orca.sh`, which lets the WebSocket of the desktop Orca app through the password gate without the cookie while the pages and the assets keep the password (CDK stacks only)
 - Add an optional AWS WAF web ACL stack for CloudFront in us-east-1 (IP reputation list and a request limit per IP address) and `--web-acl-arn` to attach it to the distribution
 - Add `--preview` to `deploy_orca.sh`, which shows the change set of a deployment and stops before deploying
@@ -80,7 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 두 배포 스크립트에 리전, VPC(새로 만들기 또는 계정의 기존 VPC), 인스턴스 타입을 고르는 번호 메뉴 추가. 기존 VPC는 배포 전에 서브넷을 확인
 - README, 아키텍처 문서, 업그레이드 런북에 그림 네 개(접속 경로와 보호 계층, 두 가지 배포 방식, 첫 접속 절차, 업그레이드 절차) 추가
 - 도구와 계정을 확인하고 배포 선택을 받은 뒤 만들 리소스를 보여 주고 승인을 받아 배포하는 Claude Code용 `install-orca` 스킬 추가
-- README와 아키텍처 문서에 상세 아키텍처 그림 추가. 구성 요소 스무 개를 한 장에 놓고 접속 경로, 암호 게이트, 배포 경로, 밖으로 나가는 경로를 표시
+- README와 아키텍처 문서에 상세 아키텍처 그림 추가. 구성 요소 스물두 개를 한 장에 놓고 접속 경로, 암호 게이트, 배포 경로, 밖으로 나가는 경로를 표시
 - 데스크톱 Orca 앱의 WebSocket이 쿠키 없이 암호 게이트를 지나게 하는 `deploy_orca.sh`의 `--allow-native-clients` 추가. 화면과 자산은 암호를 그대로 요구(CDK 스택만)
 - us-east-1에 CloudFront용 AWS WAF web ACL 스택(IP 평판 목록, IP 주소당 요청 수 제한)을 만드는 선택 기능과 이를 배포에 연결하는 `--web-acl-arn` 추가
 - 배포의 변경 세트를 보여 주고 배포 전에 멈추는 `deploy_orca.sh`의 `--preview` 추가

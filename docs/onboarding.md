@@ -37,7 +37,7 @@ bash infra-tf/run-tests.sh      # Terraform 시험: 형식, 구성 검증, 가�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="infographic/build/01-access-path_16x9_dark.png">
-  <img src="infographic/build/01-access-path_16x9_light.png" alt="접속 경로와 보호 계층: 브라우저, 암호 게이트 함수와 KeyValueStore가 있는 CloudFront, X-Custom-Secret 헤더를 확인하는 ALB, Private EC2의 orca-serve, 그리고 접속 두 단계와 비밀 값의 보관 위치">
+  <img src="infographic/build/01-access-path_16x9_light.png" alt="접속 경로와 보호 계층: 브라우저와 선택 사항인 데스크톱 앱, 선택 사항인 WAF web ACL과 암호 게이트 함수와 KeyValueStore가 있는 CloudFront, X-Custom-Secret 헤더를 확인하는 ALB, Private EC2의 orca-serve, 그리고 접속 두 단계와 비밀 값의 보관 위치">
 </picture>
 
 - `CLAUDE.md`: 작업 규칙, 기술 구성, 주요 명령

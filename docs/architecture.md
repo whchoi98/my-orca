@@ -15,12 +15,12 @@ The figure shows the path of a request, what each boundary checks and refuses, a
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="infographic/build/01-access-path-en_16x9_dark.png">
-  <img src="infographic/build/01-access-path-en_16x9_light.png" alt="Access path and protection layers: the browser, CloudFront with the password gate function and KeyValueStore, the ALB that checks the X-Custom-Secret header, and orca-serve on a private EC2 instance, with the two access steps and where each secret is kept">
+  <img src="infographic/build/01-access-path-en_16x9_light.png" alt="Access path and protection layers: the browser and the optional desktop app, CloudFront with the optional WAF web ACL, the password gate function and the KeyValueStore, the ALB that checks the X-Custom-Secret header, and orca-serve on a private EC2 instance, with the two access steps and where each secret is kept">
 </picture>
 
 my-orca deploys the headless server of Orca (`orca-ide serve`) on an EC2 instance in a private subnet and opens it to a browser through CloudFront and an ALB. The AWS resources are defined with AWS CDK in `infra-cdk/`, and the shell scripts in the repository root drive the deployment. The same structure is also defined with Terraform in `infra-tf/` and deployed with `deploy_orca_tf.sh`. One server takes a deployment from one of the two tools.
 There are two deployment modes that share one front door. OrcaServerStack creates its own VPC, ALB and instance. OrcaOnVscodeStack adds Orca to a server and an ALB that another stack already runs (for example VscodeServerStack of ec2_vscode) and never updates that stack.
-A request passes the password gate at the edge (a CloudFront Function with a KeyValueStore), then the ALB, which forwards only when the `X-Custom-Secret` header matches, and reaches `orca-serve` on port 6768. That one port answers both the web client (HTTP) and the runtime RPC (WebSocket). Using the server also needs an Orca pairing link.
+A request passes the password gate at the edge (a CloudFront Function with a KeyValueStore), then the ALB, which forwards only when the `X-Custom-Secret` header matches, and reaches `orca-serve` on port 6768. That one port answers both the web client (HTTP) and the runtime RPC (WebSocket). Using the server also needs an Orca pairing link. A stack deployed with `--allow-native-clients` lets a WebSocket request through the gate without the cookie so that the desktop Orca app can connect, and an optional AWS WAF web ACL at CloudFront blocks the addresses on the AWS IP reputation list and limits the requests per IP address.
 
 ## Components
 
@@ -28,7 +28,8 @@ A request passes the password gate at the edge (a CloudFront Function with a Key
 - **infra-cdk/lib/functions/password-gate.js**: Renders the login page and the first-login setup page at the edge. The Orca web client itself is served by `orca-serve` and is not part of this repository.
 
 ### Security Layer
-- **infra-cdk/lib/functions/password-gate.js**: Password gate on every viewer request, including `/assets/*` and the WebSocket upgrade. Checks the password hash and issues a signed cookie.
+- **infra-cdk/lib/functions/password-gate.js**: Password gate on every viewer request, including `/assets/*` and the WebSocket upgrade. Checks the password hash and issues a signed cookie. With context `allowNativeClients` a WebSocket request outside `/__gate/` passes without the cookie.
+- **infra-cdk/lib/orca-edge-waf-stack.ts**: Optional AWS WAF web ACL for the CloudFront distribution, in us-east-1: the AWS managed IP reputation list and a request limit per IP address.
 - **infra-cdk/lib/gate/setup_service.py**: First-login setup service on the server (port 6769). Checks the one-time setup code and writes the KeyValueStore, which the function can only read.
 - **infra-cdk/lib/gate/install.sh**: Installs the setup service as `orca-gate-setup.service` and creates the one-time setup code while no password exists.
 - **set_password.sh**: Sets, changes or resets the access password by writing the KeyValueStore from the operator's machine.
@@ -50,7 +51,7 @@ A request passes the password gate at the edge (a CloudFront Function with a Key
 - **infra-cdk/lib/orca-front-door.ts**: Declares the Secrets Manager secret (header value), the CloudFront KeyValueStore (salt, hash, cookie signing key) and the S3 asset that carries the setup service to the server.
 
 ### Deployment Layer
-- **infra-cdk/bin/app.ts**: CDK app entry point. Chooses the attach stack when the context key `attachTo` is set and the dedicated stack otherwise.
+- **infra-cdk/bin/app.ts**: CDK app entry point. Chooses the attach stack when the context key `attachTo` is set and the dedicated stack otherwise. With `edgeWaf=true` it synthesizes only the WAF stack.
 - **deploy_orca.sh**: Looks up the host resources, runs the pre-deployment checks, deploys with CDK and prints the connection guide.
 - **upgrade_orca.sh**: Compares the stack's `OrcaVersion` with the latest release and redeploys an attach stack with the new version.
 - **cleanup.sh**: Deletes the stack. An attach stack removes only Orca from the host.
@@ -69,7 +70,7 @@ The figure below puts every component on one map: the access path, the password 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="infographic/build/05-architecture-en_16x9_dark.png">
-  <img src="infographic/build/05-architecture-en_16x9_light.png" alt="Architecture in detail: twenty components on one map with the access path, the password gate and the header value, the deployment and pairing link path and the outbound path, the six steps from deployment to access, the differences between the two deployment modes, the values set in the code and the access limits at each boundary">
+  <img src="infographic/build/05-architecture-en_16x9_light.png" alt="Architecture in detail: twenty-two components on one map, the desktop app and the WAF web ACL among them as options, with the access path, the password gate and the header value, the deployment and pairing link path and the outbound path, the six steps from deployment to access, the differences between the two deployment modes, the values set in the code and the access limits at each boundary">
 </picture>
 
 The Deployment and Observability layers of the Mermaid diagram below show the CDK deployment. In the Terraform deployment `terraform apply` takes the place of CloudFormation, `infra-tf/scripts/ssm_run.sh` takes the place of `Custom::OrcaHostInstall`, the setup bundle comes from a bucket of its own, and there is no `Custom::OrcaPairingInfo` and no pairing output.
@@ -78,10 +79,12 @@ The Deployment and Observability layers of the Mermaid diagram below show the CD
 flowchart TB
   subgraph presentation[Presentation Layer]
     U([Browser])
+    APP(["Desktop Orca app (optional, --allow-native-clients)"])
     PAGES["Login and first-login setup pages (rendered by the gate function)"]
     WEBUI["Orca web client (served by orca-serve)"]
   end
   subgraph security[Security Layer]
+    WAF["AWS WAF web ACL (optional): IP reputation list, request limit per IP"]
     FN["Password gate (CloudFront Function, viewer request)"]
     KVS[("CloudFront KeyValueStore: salt, hash, cookie key")]
     SEC[("Secrets Manager: X-Custom-Secret value")]
@@ -106,6 +109,7 @@ flowchart TB
   subgraph deployment[Deployment Layer]
     CLI["deploy_orca.sh, upgrade_orca.sh, cleanup.sh"]
     CFN["CloudFormation: OrcaServerStack or OrcaOnVscodeStack"]
+    EW["OrcaEdgeWafStack in us-east-1 (optional, cdk deploy -c edgeWaf=true)"]
     UD["UserData and orca-bootstrap.service (OrcaServerStack)"]
     HI["Custom::OrcaHostInstall, SSM Run Command (OrcaOnVscodeStack)"]
   end
@@ -116,11 +120,14 @@ flowchart TB
     GP["get_pairing_url.sh (SSM Session Manager)"]
   end
   U -->|"HTTPS, WSS"| CF
+  APP -->|"WSS without the gate cookie"| CF
+  WAF -.->|"attached with --web-acl-arn"| CF
+  EW --> WAF
   CF --> FN
   FN -.->|read| KVS
   FN -->|"401 without a valid cookie"| PAGES
   PAGES --- U
-  FN -->|"valid cookie"| ALB
+  FN -->|"valid cookie, or a WebSocket when allowNativeClients is on"| ALB
   SEC -.->|"resolved at deploy time"| CF
   SEC -.->|"resolved at deploy time"| R10
   ALB --> R5 --> SETUP
@@ -146,10 +153,13 @@ flowchart TB
 ```mermaid
 flowchart LR
   B([Browser]) -->|"HTTPS, WSS"| CF[CloudFront]
+  APP(["Desktop Orca app (optional)"]) -->|"WSS without the gate cookie"| CF
+  WAF["AWS WAF web ACL (optional)"] -.->|"IP reputation list, request limit per IP"| CF
   CF --> FN["Password gate function (viewer request)"]
   FN -.->|"read salt, hash, cookie key"| KVS[("KeyValueStore")]
   FN -->|"no valid cookie: 401 login or setup page"| B
   FN -->|"valid cookie"| ALB["ALB :80"]
+  FN -->|"WebSocket without a cookie, only when allowNativeClients is on"| ALB
   ALB -->|"X-Custom-Secret matches"| ORCA["orca-serve :6768"]
   ALB -->|"no rule matches"| DENY(["Listener default action"])
   FN -->|"POST /__gate/setup while no password is set"| ALB
@@ -258,12 +268,12 @@ Resource names start with the variable `name` (default `orca-server`, or `orca-o
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="infographic/build/01-access-path_16x9_dark.png">
-  <img src="infographic/build/01-access-path_16x9_light.png" alt="접속 경로와 보호 계층: 브라우저, 암호 게이트 함수와 KeyValueStore가 있는 CloudFront, X-Custom-Secret 헤더를 확인하는 ALB, Private EC2의 orca-serve, 그리고 접속 두 단계와 비밀 값의 보관 위치">
+  <img src="infographic/build/01-access-path_16x9_light.png" alt="접속 경로와 보호 계층: 브라우저와 선택 사항인 데스크톱 앱, 선택 사항인 WAF web ACL과 암호 게이트 함수와 KeyValueStore가 있는 CloudFront, X-Custom-Secret 헤더를 확인하는 ALB, Private EC2의 orca-serve, 그리고 접속 두 단계와 비밀 값의 보관 위치">
 </picture>
 
 my-orca는 Orca의 headless 서버(`orca-ide serve`)를 프라이빗 서브넷의 EC2 인스턴스에 올리고 CloudFront와 ALB를 거쳐 브라우저에서 쓰게 합니다. AWS 리소스는 `infra-cdk/`의 AWS CDK로 정의하고 저장소 루트의 셸 스크립트가 배포를 실행합니다. 같은 구조를 `infra-tf/`의 Terraform으로도 정의했고 `deploy_orca_tf.sh`로 배포합니다. 한 서버에는 두 도구 가운데 하나의 배포만 붙입니다.
 배포 방식은 두 가지이고 같은 진입 구성을 함께 씁니다. OrcaServerStack은 전용 VPC, ALB, 인스턴스를 만듭니다. OrcaOnVscodeStack은 다른 스택이 이미 운영하는 서버와 ALB(예: ec2_vscode의 VscodeServerStack)에 Orca를 추가하고 그 스택은 수정하지 않습니다.
-요청은 엣지의 암호 게이트(CloudFront Function과 KeyValueStore)를 지나고 `X-Custom-Secret` 헤더가 맞을 때만 전달하는 ALB를 거쳐 6768 포트의 `orca-serve`에 닿습니다. 이 포트 하나가 웹 클라이언트(HTTP)와 런타임 RPC(WebSocket)를 함께 처리합니다. 서버를 쓰려면 Orca 페어링 링크도 필요합니다.
+요청은 엣지의 암호 게이트(CloudFront Function과 KeyValueStore)를 지나고 `X-Custom-Secret` 헤더가 맞을 때만 전달하는 ALB를 거쳐 6768 포트의 `orca-serve`에 닿습니다. 이 포트 하나가 웹 클라이언트(HTTP)와 런타임 RPC(WebSocket)를 함께 처리합니다. 서버를 쓰려면 Orca 페어링 링크도 필요합니다. `--allow-native-clients`로 배포한 스택은 데스크톱 Orca 앱이 붙도록 쿠키 없는 WebSocket 요청을 게이트에서 통과시키고, 선택 사항인 CloudFront의 AWS WAF web ACL은 AWS IP 평판 목록의 주소를 막고 IP 주소당 요청 수를 제한합니다.
 
 ## 구성 요소
 
@@ -271,7 +281,8 @@ my-orca는 Orca의 headless 서버(`orca-ide serve`)를 프라이빗 서브넷�
 - **infra-cdk/lib/functions/password-gate.js**: 로그인 화면과 최초 로그인 설정 화면을 엣지에서 만듭니다. Orca 웹 클라이언트는 `orca-serve`가 제공하며 이 저장소에 없습니다.
 
 ### Security Layer
-- **infra-cdk/lib/functions/password-gate.js**: `/assets/*`와 WebSocket 업그레이드를 포함한 모든 뷰어 요청에 적용되는 암호 게이트입니다. 암호 해시를 확인하고 서명한 쿠키를 발급합니다.
+- **infra-cdk/lib/functions/password-gate.js**: `/assets/*`와 WebSocket 업그레이드를 포함한 모든 뷰어 요청에 적용되는 암호 게이트입니다. 암호 해시를 확인하고 서명한 쿠키를 발급합니다. context `allowNativeClients`를 주면 `/__gate/` 밖의 WebSocket 요청은 쿠키 없이 통과합니다.
+- **infra-cdk/lib/orca-edge-waf-stack.ts**: CloudFront 배포에 붙이는 선택 사항인 AWS WAF web ACL입니다(us-east-1). AWS 관리형 IP 평판 목록과 IP 주소당 요청 수 제한이 들어 있습니다.
 - **infra-cdk/lib/gate/setup_service.py**: 서버에서 도는 최초 로그인 설정 서비스(6769 포트)입니다. 1회용 설정 코드를 확인하고 함수가 읽기만 하는 KeyValueStore에 값을 씁니다.
 - **infra-cdk/lib/gate/install.sh**: 설정 서비스를 `orca-gate-setup.service`로 설치하고 암호가 없는 동안 1회용 설정 코드를 만듭니다.
 - **set_password.sh**: 운영자의 장비에서 KeyValueStore에 값을 써서 접속 암호를 설정, 변경, 초기화합니다.
@@ -293,7 +304,7 @@ my-orca는 Orca의 headless 서버(`orca-ide serve`)를 프라이빗 서브넷�
 - **infra-cdk/lib/orca-front-door.ts**: Secrets Manager 비밀값(헤더 값), CloudFront KeyValueStore(salt, 해시, 쿠키 서명 키), 설정 서비스를 서버로 옮기는 S3 자산을 선언합니다.
 
 ### Deployment Layer
-- **infra-cdk/bin/app.ts**: CDK 앱의 진입점입니다. context 키 `attachTo`가 있으면 추가 스택을, 없으면 전용 서버 스택을 고릅니다.
+- **infra-cdk/bin/app.ts**: CDK 앱의 진입점입니다. context 키 `attachTo`가 있으면 추가 스택을, 없으면 전용 서버 스택을 고릅니다. `edgeWaf=true`면 WAF 스택만 합성합니다.
 - **deploy_orca.sh**: 호스트 리소스를 찾고 배포 전 점검을 한 뒤 CDK로 배포하고 접속 안내를 출력합니다.
 - **upgrade_orca.sh**: 스택의 `OrcaVersion`과 최신 릴리스를 비교해 추가 스택을 새 버전으로 다시 배포합니다.
 - **cleanup.sh**: 스택을 삭제합니다. 추가 스택은 호스트에서 Orca만 제거합니다.
@@ -312,7 +323,7 @@ my-orca는 Orca의 headless 서버(`orca-ide serve`)를 프라이빗 서브넷�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="infographic/build/05-architecture_16x9_dark.png">
-  <img src="infographic/build/05-architecture_16x9_light.png" alt="상세 아키텍처: 구성 요소 스무 개를 한 장에 놓은 구조도. 접속 경로, 암호 게이트와 헤더 값, 배포와 페어링 링크 조회 경로, 밖으로 나가는 경로, 그리고 배포부터 접속까지의 여섯 단계와 두 배포 방식의 차이, 코드에 정한 값, 경계별 접근 제한">
+  <img src="infographic/build/05-architecture_16x9_light.png" alt="상세 아키텍처: 구성 요소 스물두 개를 한 장에 놓은 구조도. 데스크톱 앱과 WAF web ACL은 선택 사항. 접속 경로, 암호 게이트와 헤더 값, 배포와 페어링 링크 조회 경로, 밖으로 나가는 경로, 그리고 배포부터 접속까지의 여섯 단계와 두 배포 방식의 차이, 코드에 정한 값, 경계별 접근 제한">
 </picture>
 
 아래 Mermaid 그림의 Deployment와 Observability 층은 CDK 배포를 그린 것입니다. Terraform 배포에서는 `terraform apply`가 CloudFormation의 자리를, `infra-tf/scripts/ssm_run.sh`가 `Custom::OrcaHostInstall`의 자리를 맡고 설정 묶음은 전용 버킷에서 오며 `Custom::OrcaPairingInfo`와 페어링 출력은 없습니다.
@@ -321,10 +332,12 @@ my-orca는 Orca의 headless 서버(`orca-ide serve`)를 프라이빗 서브넷�
 flowchart TB
   subgraph presentation[Presentation Layer]
     U([Browser])
+    APP(["Desktop Orca app (optional, --allow-native-clients)"])
     PAGES["Login and first-login setup pages (rendered by the gate function)"]
     WEBUI["Orca web client (served by orca-serve)"]
   end
   subgraph security[Security Layer]
+    WAF["AWS WAF web ACL (optional): IP reputation list, request limit per IP"]
     FN["Password gate (CloudFront Function, viewer request)"]
     KVS[("CloudFront KeyValueStore: salt, hash, cookie key")]
     SEC[("Secrets Manager: X-Custom-Secret value")]
@@ -349,6 +362,7 @@ flowchart TB
   subgraph deployment[Deployment Layer]
     CLI["deploy_orca.sh, upgrade_orca.sh, cleanup.sh"]
     CFN["CloudFormation: OrcaServerStack or OrcaOnVscodeStack"]
+    EW["OrcaEdgeWafStack in us-east-1 (optional, cdk deploy -c edgeWaf=true)"]
     UD["UserData and orca-bootstrap.service (OrcaServerStack)"]
     HI["Custom::OrcaHostInstall, SSM Run Command (OrcaOnVscodeStack)"]
   end
@@ -359,11 +373,14 @@ flowchart TB
     GP["get_pairing_url.sh (SSM Session Manager)"]
   end
   U -->|"HTTPS, WSS"| CF
+  APP -->|"WSS without the gate cookie"| CF
+  WAF -.->|"attached with --web-acl-arn"| CF
+  EW --> WAF
   CF --> FN
   FN -.->|read| KVS
   FN -->|"401 without a valid cookie"| PAGES
   PAGES --- U
-  FN -->|"valid cookie"| ALB
+  FN -->|"valid cookie, or a WebSocket when allowNativeClients is on"| ALB
   SEC -.->|"resolved at deploy time"| CF
   SEC -.->|"resolved at deploy time"| R10
   ALB --> R5 --> SETUP
@@ -389,10 +406,13 @@ flowchart TB
 ```mermaid
 flowchart LR
   B([Browser]) -->|"HTTPS, WSS"| CF[CloudFront]
+  APP(["Desktop Orca app (optional)"]) -->|"WSS without the gate cookie"| CF
+  WAF["AWS WAF web ACL (optional)"] -.->|"IP reputation list, request limit per IP"| CF
   CF --> FN["Password gate function (viewer request)"]
   FN -.->|"read salt, hash, cookie key"| KVS[("KeyValueStore")]
   FN -->|"no valid cookie: 401 login or setup page"| B
   FN -->|"valid cookie"| ALB["ALB :80"]
+  FN -->|"WebSocket without a cookie, only when allowNativeClients is on"| ALB
   ALB -->|"X-Custom-Secret matches"| ORCA["orca-serve :6768"]
   ALB -->|"no rule matches"| DENY(["Listener default action"])
   FN -->|"POST /__gate/setup while no password is set"| ALB

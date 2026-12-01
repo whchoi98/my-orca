@@ -121,32 +121,35 @@
 <circle cx="1242.0" cy="443.0" r="15.0" fill="#E2E4EC"/>
 <text x="1242.0" y="448.6" font-size="16" font-weight="800" fill="#161D26" text-anchor="middle">3</text>
 <text x="1266.0" y="450.0" data-box="1208,410,664,634"><tspan font-size="21" font-weight="800" fill="#F3F3F7" letter-spacing="0.2">유지되는 것과 바뀌는 것</tspan><tspan font-size="15" font-weight="700" fill="#A6ABBE" dx="14">재부팅, dnf update, 다른 서비스의 재시작 없음</tspan></text>
-<rect x="1230.0" y="482.0" width="620.0" height="200.5" rx="12.0" fill="#8CC63F" fill-opacity="0.080" stroke="#8CC63F" stroke-width="1.3"/>
-<text x="1248.0" y="515.0" font-size="16" font-weight="800" fill="#8CC63F" data-box="1230,482,620,200">유지</text>
+<rect x="1230.0" y="482.0" width="620.0" height="197.9" rx="12.0" fill="#8CC63F" fill-opacity="0.080" stroke="#8CC63F" stroke-width="1.3"/>
+<text x="1248.0" y="515.0" font-size="16" font-weight="800" fill="#8CC63F" data-box="1230,482,620,198">유지</text>
 <circle cx="1254.0" cy="541.2" r="2.8" fill="#8CC63F"/>
-<text x="1266.0" y="546.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,200">~/.config/orca의 세션과 설정</text>
+<text x="1266.0" y="546.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,198">~/.config/orca의 세션과 설정</text>
 <circle cx="1254.0" cy="570.2" r="2.8" fill="#8CC63F"/>
-<text x="1266.0" y="575.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,200">접속 암호와 로그인 쿠키 (KeyValueStore는 그대로)</text>
+<text x="1266.0" y="575.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,198">접속 암호와 로그인 쿠키 (KeyValueStore는 그대로)</text>
 <circle cx="1254.0" cy="599.2" r="2.8" fill="#8CC63F"/>
-<text x="1266.0" y="604.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,200">페어링한 브라우저의 등록</text>
+<text x="1266.0" y="604.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,198">페어링한 브라우저의 등록</text>
 <circle cx="1254.0" cy="628.2" r="2.8" fill="#8CC63F"/>
-<text x="1266.0" y="633.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,200">code-server를 비롯한 다른 서비스</text>
+<text x="1266.0" y="633.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,198">code-server를 비롯한 다른 서비스</text>
 <circle cx="1254.0" cy="657.2" r="2.8" fill="#8CC63F"/>
-<text x="1266.0" y="662.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,200">실행 중인 터미널 (터미널 데몬은 재시작 대상 아님)</text>
-<rect x="1230.0" y="696.5" width="620.0" height="179.9" rx="12.0" fill="#FF9900" fill-opacity="0.080" stroke="#FF9900" stroke-width="1.3"/>
-<text x="1248.0" y="729.5" font-size="16" font-weight="800" fill="#FF9900" data-box="1230,696,620,180">바뀜</text>
-<circle cx="1254.0" cy="755.7" r="2.8" fill="#FF9900"/>
-<text x="1266.0" y="760.5" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,696,620,180">orca-ide 패키지와 orca-serve 프로세스, 열려 있던 웹 연결은 잠깐 끊김</text>
-<circle cx="1254.0" cy="784.7" r="2.8" fill="#FF9900"/>
-<text x="1266.0" y="789.5" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,696,620,180">페어링 링크 (시작할 때마다 새로 출력, 이전의 미사용 링크는 폐기)</text>
-<circle cx="1254.0" cy="813.7" r="2.8" fill="#FF9900"/>
-<text x="1266.0" y="818.5" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,696,620,180">스택 출력과 cdk-outputs.json의 링크</text>
-<rect x="1230.0" y="890.4" width="620.0" height="133.6" rx="12.0" fill="#FF5C85" fill-opacity="0.080" stroke="#FF5C85" stroke-width="1.3"/>
-<text x="1248.0" y="923.4" font-size="16" font-weight="800" fill="#FF5C85" data-box="1230,890,620,134">피할 것</text>
-<circle cx="1254.0" cy="949.6" r="2.8" fill="#FF5C85"/>
-<text x="1266.0" y="954.4" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,890,620,134">서버에서 RPM을 직접 설치하면 스택의 OrcaVersion과</text>
-<text x="1266.0" y="975.4" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,890,620,134">어긋나고, 다음 배포가 스택의 버전으로 되돌림</text>
-<circle cx="1254.0" cy="999.6" r="2.8" fill="#FF5C85"/>
-<text x="1266.0" y="1004.4" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,890,620,134">낮은 버전 지정은 upgrade_orca.sh가 배포 전에 중단</text>
-<text x="1872.0" y="1064.0" font-size="13" font-weight="700" fill="#7B8198" text-anchor="end">2026-11-22에 1.4.253에서 1.4.269로 올리며 확인, 롤백과 페어링한 브라우저의 재접속은 실행으로 확인하지 않음</text>
+<text x="1266.0" y="662.0" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,482,620,198">실행 중인 터미널 (터미널 데몬은 재시작 대상 아님)</text>
+<rect x="1230.0" y="693.9" width="620.0" height="138.8" rx="12.0" fill="#FF9900" fill-opacity="0.080" stroke="#FF9900" stroke-width="1.3"/>
+<text x="1248.0" y="726.9" font-size="16" font-weight="800" fill="#FF9900" data-box="1230,694,620,139">바뀜</text>
+<circle cx="1254.0" cy="753.1" r="2.8" fill="#FF9900"/>
+<text x="1266.0" y="757.9" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,694,620,139">orca-ide 패키지와 orca-serve 프로세스, 열려 있던 웹 연결은 잠깐 끊김</text>
+<circle cx="1254.0" cy="782.1" r="2.8" fill="#FF9900"/>
+<text x="1266.0" y="786.9" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,694,620,139">페어링 링크 (시작할 때마다 새로 출력, 이전의 미사용 링크는 폐기)</text>
+<circle cx="1254.0" cy="811.1" r="2.8" fill="#FF9900"/>
+<text x="1266.0" y="815.9" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,694,620,139">스택 출력과 cdk-outputs.json의 링크</text>
+<rect x="1230.0" y="846.7" width="620.0" height="177.3" rx="12.0" fill="#FF5C85" fill-opacity="0.080" stroke="#FF5C85" stroke-width="1.3"/>
+<text x="1248.0" y="879.7" font-size="16" font-weight="800" fill="#FF5C85" data-box="1230,847,620,177">피할 것</text>
+<circle cx="1254.0" cy="905.9" r="2.8" fill="#FF5C85"/>
+<text x="1266.0" y="910.7" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,847,620,177">서버에서 RPM을 직접 설치하면 스택의 OrcaVersion과</text>
+<text x="1266.0" y="931.7" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,847,620,177">어긋나고, 다음 배포가 스택의 버전으로 되돌림</text>
+<circle cx="1254.0" cy="955.9" r="2.8" fill="#FF5C85"/>
+<text x="1266.0" y="960.7" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,847,620,177">낮은 버전 지정은 upgrade_orca.sh가 배포 전에 중단</text>
+<circle cx="1254.0" cy="984.9" r="2.8" fill="#FF5C85"/>
+<text x="1266.0" y="989.7" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,847,620,177">--allow-native-clients, --web-acl-arn으로 배포한 스택은</text>
+<text x="1266.0" y="1010.7" font-size="14.5" font-weight="700" fill="#E2E4EC" data-box="1230,847,620,177">upgrade_orca.sh 대신 같은 옵션을 붙인 deploy_orca.sh로 업그레이드</text>
+<text x="1872.0" y="1064.0" font-size="13" font-weight="700" fill="#7B8198" text-anchor="end">2026-11-22(1.4.253에서 1.4.269)와 2026-12-01(1.4.269에서 1.4.284)에 올리며 확인, 롤백과 페어링한 브라우저의 재접속은 실행으로 확인하지 않음</text>
 </svg>

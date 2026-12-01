@@ -123,33 +123,35 @@
 <circle cx="1242.0" cy="443.0" r="15.0" fill="#232F3E"/>
 <text x="1242.0" y="448.6" font-size="16" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
 <text x="1266.0" y="450.0" data-box="1208,410,664,634"><tspan font-size="21" font-weight="800" fill="#232F3E" letter-spacing="0.2">What stays, what changes</tspan><tspan font-size="15" font-weight="700" fill="#5F6B7A" dx="14">No reboot and no dnf update</tspan></text>
-<rect x="1230.0" y="482.0" width="620.0" height="200.5" rx="12.0" fill="#5FA82A" fill-opacity="0.080" stroke="#4F8A10" stroke-width="1.3"/>
-<text x="1248.0" y="515.0" font-size="16" font-weight="800" fill="#4F8A10" data-box="1230,482,620,200">Stays</text>
+<rect x="1230.0" y="482.0" width="620.0" height="197.9" rx="12.0" fill="#5FA82A" fill-opacity="0.080" stroke="#4F8A10" stroke-width="1.3"/>
+<text x="1248.0" y="515.0" font-size="16" font-weight="800" fill="#4F8A10" data-box="1230,482,620,198">Stays</text>
 <circle cx="1254.0" cy="541.2" r="2.8" fill="#4F8A10"/>
-<text x="1266.0" y="546.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,200">Sessions and settings in ~/.config/orca</text>
+<text x="1266.0" y="546.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,198">Sessions and settings in ~/.config/orca</text>
 <circle cx="1254.0" cy="570.2" r="2.8" fill="#4F8A10"/>
-<text x="1266.0" y="575.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,200">Access password and login cookies (the KeyValueStore is untouched)</text>
+<text x="1266.0" y="575.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,198">Access password and login cookies (the KeyValueStore is untouched)</text>
 <circle cx="1254.0" cy="599.2" r="2.8" fill="#4F8A10"/>
-<text x="1266.0" y="604.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,200">Browsers that are already paired</text>
+<text x="1266.0" y="604.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,198">Browsers that are already paired</text>
 <circle cx="1254.0" cy="628.2" r="2.8" fill="#4F8A10"/>
-<text x="1266.0" y="633.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,200">code-server and every other service</text>
+<text x="1266.0" y="633.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,198">code-server and every other service</text>
 <circle cx="1254.0" cy="657.2" r="2.8" fill="#4F8A10"/>
-<text x="1266.0" y="662.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,200">Running terminals (the terminal daemon is not restarted)</text>
-<rect x="1230.0" y="696.5" width="620.0" height="179.9" rx="12.0" fill="#FF9900" fill-opacity="0.080" stroke="#E8710A" stroke-width="1.3"/>
-<text x="1248.0" y="729.5" font-size="16" font-weight="800" fill="#E8710A" data-box="1230,696,620,180">Changes</text>
-<circle cx="1254.0" cy="755.7" r="2.8" fill="#E8710A"/>
-<text x="1266.0" y="760.5" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,696,620,180">The orca-ide package and the orca-serve</text>
-<text x="1266.0" y="781.5" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,696,620,180">process, open web connections drop briefly</text>
-<circle cx="1254.0" cy="805.7" r="2.8" fill="#E8710A"/>
-<text x="1266.0" y="810.5" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,696,620,180">The pairing link (printed anew on every start, the unused earlier one is retired)</text>
-<circle cx="1254.0" cy="834.7" r="2.8" fill="#E8710A"/>
-<text x="1266.0" y="839.5" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,696,620,180">The link in the stack outputs and cdk-outputs.json</text>
-<rect x="1230.0" y="890.4" width="620.0" height="133.6" rx="12.0" fill="#FF5C85" fill-opacity="0.080" stroke="#D4245F" stroke-width="1.3"/>
-<text x="1248.0" y="923.4" font-size="16" font-weight="800" fill="#D4245F" data-box="1230,890,620,134">Avoid</text>
-<circle cx="1254.0" cy="949.6" r="2.8" fill="#D4245F"/>
-<text x="1266.0" y="954.4" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,890,620,134">Installing the RPM by hand leaves the stack's OrcaVersion</text>
-<text x="1266.0" y="975.4" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,890,620,134">behind, and the next deploy puts the stack's version back</text>
-<circle cx="1254.0" cy="999.6" r="2.8" fill="#D4245F"/>
-<text x="1266.0" y="1004.4" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,890,620,134">A lower target version makes upgrade_orca.sh stop before it deploys</text>
-<text x="1872.0" y="1064.0" font-size="13" font-weight="700" fill="#8A94A2" text-anchor="end">Checked on 2026-11-22 while upgrading 1.4.253 to 1.4.269, the rollback and paired-browser reconnect were not exercised</text>
+<text x="1266.0" y="662.0" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,482,620,198">Running terminals (the terminal daemon is not restarted)</text>
+<rect x="1230.0" y="693.9" width="620.0" height="138.8" rx="12.0" fill="#FF9900" fill-opacity="0.080" stroke="#E8710A" stroke-width="1.3"/>
+<text x="1248.0" y="726.9" font-size="16" font-weight="800" fill="#E8710A" data-box="1230,694,620,139">Changes</text>
+<circle cx="1254.0" cy="753.1" r="2.8" fill="#E8710A"/>
+<text x="1266.0" y="757.9" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,694,620,139">The orca-ide package and orca-serve process, open connections drop briefly</text>
+<circle cx="1254.0" cy="782.1" r="2.8" fill="#E8710A"/>
+<text x="1266.0" y="786.9" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,694,620,139">The pairing link (new on every start, the unused earlier one is retired)</text>
+<circle cx="1254.0" cy="811.1" r="2.8" fill="#E8710A"/>
+<text x="1266.0" y="815.9" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,694,620,139">The link in the stack outputs and cdk-outputs.json</text>
+<rect x="1230.0" y="846.7" width="620.0" height="177.3" rx="12.0" fill="#FF5C85" fill-opacity="0.080" stroke="#D4245F" stroke-width="1.3"/>
+<text x="1248.0" y="879.7" font-size="16" font-weight="800" fill="#D4245F" data-box="1230,847,620,177">Avoid</text>
+<circle cx="1254.0" cy="905.9" r="2.8" fill="#D4245F"/>
+<text x="1266.0" y="910.7" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,847,620,177">Installing the RPM by hand leaves the stack's OrcaVersion</text>
+<text x="1266.0" y="931.7" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,847,620,177">behind, and the next deploy puts the stack's version back</text>
+<circle cx="1254.0" cy="955.9" r="2.8" fill="#D4245F"/>
+<text x="1266.0" y="960.7" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,847,620,177">A lower target version makes upgrade_orca.sh stop before it deploys</text>
+<circle cx="1254.0" cy="984.9" r="2.8" fill="#D4245F"/>
+<text x="1266.0" y="989.7" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,847,620,177">A stack deployed with --allow-native-clients or --web-acl-arn is upgraded</text>
+<text x="1266.0" y="1010.7" font-size="14.5" font-weight="700" fill="#2E3A4A" data-box="1230,847,620,177">with deploy_orca.sh and the same options, not upgrade_orca.sh</text>
+<text x="1872.0" y="1064.0" font-size="13" font-weight="700" fill="#8A94A2" text-anchor="end">Checked on 2026-11-22 (1.4.253 to 1.4.269) and 2026-12-01 (1.4.269 to 1.4.284), the rollback and paired-browser reconnect were not exercised</text>
 </svg>
