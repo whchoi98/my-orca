@@ -20,6 +20,7 @@ OTHER_VPC = "vpc-0123456789abcdef2"
 ONE_ZONE_VPC = "vpc-0123456789abcdef3"
 NO_PRIVATE_VPC = "vpc-0123456789abcdef4"
 ENDPOINTS = "vpce-0123456789abcdef0\tvpce-0123456789abcdef1\tvpce-0123456789abcdef2"
+WEB_ACL = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/test-acl/0123"
 
 FAKE_AWS = r"""#!/bin/bash
 echo "$*" >> "$FAKE_DIR/aws-calls"
@@ -38,6 +39,10 @@ case "$1 $2" in
         elif [[ "$all" == *"OutputKey=='PairingCode'"* ]]; then echo "unavailable"
         else echo "None"
         fi ;;
+    "cloudformation get-template")
+        # What the stack was deployed with, read from its template: "<True|False>\t<web ACL ARN|None>".
+        [ "${FAKE_TEMPLATE:-}" != unreadable ] || exit 254
+        printf '%b\n' "${FAKE_TEMPLATE:-False\tNone}" ;;
     "cloudformation delete-change-set") ;;
     "cloudformation describe-change-set")
         # No change set unless the test says there are changes (cdk makes none for an empty diff).
@@ -403,13 +408,73 @@ class DeployScriptTest(unittest.TestCase):
         cdk = self.cdk_deploy()
         self.assertNotIn("allowNativeClients", cdk)
         self.assertNotIn("webAclArn", cdk)
+        # A new stack has nothing to keep: its template is not asked for.
+        self.assertFalse(self.asked_aws("cloudformation get-template"))
         (self.tmp / "npx-calls").unlink()
-        arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/test-acl/0123"
-        r = self.run_script("--attach", "Host", "--yes", "--allow-native-clients", "--web-acl-arn", arn)
+        r = self.run_script("--attach", "Host", "--yes", "--allow-native-clients", "--web-acl-arn", WEB_ACL)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         cdk = self.cdk_deploy()
         self.assertIn("-c allowNativeClients=true ", cdk)
-        self.assertIn(f"-c webAclArn={arn} ", cdk)
+        self.assertIn(f"-c webAclArn={WEB_ACL} ", cdk)
+
+    def test_an_existing_stack_keeps_its_native_client_options(self):
+        # upgrade_orca.sh runs this script without the two options: they must not fall away.
+        r = self.run_script("--attach", "Host", "--yes", FAKE_STACK="1", FAKE_TEMPLATE=f"True\\t{WEB_ACL}")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cdk = self.cdk_deploy()
+        self.assertIn("-c allowNativeClients=true ", cdk)
+        self.assertIn(f"-c webAclArn={WEB_ACL} ", cdk)
+        self.assertRegex(r.stdout, r"데스크톱 앱: .*기존 스택의 값 유지")
+        self.assertRegex(r.stdout, r"WAF web ACL: test-acl/0123 .*기존 스택의 값 유지")
+        asked = next(c for c in self.lines("aws-calls") if c.startswith("cloudformation get-template"))
+        self.assertIn("--stack-name OrcaOnVscodeStack", asked)
+        self.assertIn("Properties.DistributionConfig.WebACLId", asked)
+        # The script looks for the switch exactly as the stack code writes it into the function.
+        marker = re.search(r"'(const ALLOW_NATIVE_WEBSOCKET = \w+;)'", asked).group(1)
+        front_door = (ROOT / "infra-cdk" / "lib" / "orca-front-door.ts").read_text()
+        self.assertIn(f"'{marker}'", front_door)
+        self.assertIn(marker.replace("true", "false"), (ROOT / "infra-cdk" / "lib" / "functions" / "password-gate.js").read_text())
+
+    def test_an_existing_stack_without_the_options_gets_none(self):
+        r = self.run_script("--attach", "Host", "--yes", FAKE_STACK="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cdk = self.cdk_deploy()
+        self.assertNotIn("allowNativeClients", cdk)
+        self.assertNotIn("webAclArn", cdk)
+        self.assertNotIn("데스크톱 앱", r.stdout)
+        self.assertNotIn("WAF web ACL", r.stdout)
+
+    def test_native_client_options_can_be_turned_off(self):
+        r = self.run_script("--attach", "Host", "--yes", "--no-native-clients", "--web-acl-arn", "none",
+                            FAKE_STACK="1", FAKE_TEMPLATE=f"True\\t{WEB_ACL}")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cdk = self.cdk_deploy()
+        self.assertNotIn("allowNativeClients", cdk)
+        self.assertNotIn("webAclArn", cdk)
+        # Both were given: there is nothing to look up.
+        self.assertFalse(self.asked_aws("cloudformation get-template"))
+
+    def test_a_given_native_client_option_wins_over_the_stack(self):
+        other = WEB_ACL.replace("test-acl/0123", "other-acl/4567")
+        r = self.run_script("--attach", "Host", "--yes", "--web-acl-arn", other, FAKE_STACK="1", FAKE_TEMPLATE=f"True\\t{WEB_ACL}")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cdk = self.cdk_deploy()
+        self.assertIn(f"-c webAclArn={other} ", cdk)
+        self.assertIn("-c allowNativeClients=true ", cdk)  # not given, so kept
+        self.assertIn("WAF web ACL: other-acl/4567\n", r.stdout)  # given now, so not marked as kept
+        (self.tmp / "npx-calls").unlink()
+        r = self.run_script("--attach", "Host", "--yes", "--allow-native-clients", FAKE_STACK="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cdk = self.cdk_deploy()
+        self.assertIn("-c allowNativeClients=true ", cdk)
+        self.assertNotIn("webAclArn", cdk)
+
+    def test_stops_when_the_deployed_template_cannot_be_read(self):
+        # Dropping the options without a word would lock the desktop app out and detach the web ACL.
+        r = self.run_script("--attach", "Host", "--yes", FAKE_STACK="1", FAKE_TEMPLATE="unreadable")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("--no-native-clients", r.stderr)
+        self.assertEqual([c for c in self.lines("npx-calls") if c.startswith("cdk deploy")], [])
 
     def test_preview_shows_the_change_set_and_deploys_nothing(self):
         # Custom resources are reported as conditionally replaced whenever they change: named, not a stop.

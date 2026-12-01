@@ -104,7 +104,7 @@ bash upgrade_orca.sh --version <new version> --yes 2>&1 | sed -u -E "$MASK"
 ```
 
 - `upgrade_orca.sh` refuses a lower version and then runs `deploy_orca.sh --attach <host stack> --orca-version <new version> --yes`, which checks that the release has the RPM for the server's architecture before it deploys.
-- `upgrade_orca.sh` passes none of `--no-pairing-output`, `--no-password-gate`, `--allow-native-clients` and `--web-acl-arn`. For a stack deployed with one of them, run `deploy_orca.sh` directly with the same options and `--orca-version <new version>`, or the stack goes back to the default of that option (the pairing output and the gate come back, the desktop app is locked out, the WAF web ACL is detached).
+- `upgrade_orca.sh` passes neither `--no-pairing-output` nor `--no-password-gate`. For a stack deployed with one of them, run `deploy_orca.sh` directly with the same option and `--orca-version <new version>`, or the stack goes back to the default of that option (the pairing output and the gate come back). `--allow-native-clients` and `--web-acl-arn` need nothing: `deploy_orca.sh` keeps the values of the deployed stack. Checked on 2026-12-01 with `deploy_orca.sh --preview` and neither option on a stack deployed with both: the change set held only `PairingInfo`. An upgrade through `upgrade_orca.sh` on such a stack has not been run.
 - On 2026-11-22 the upgrade took about 75 seconds and `orca-serve` restarted once. On 2026-12-01 (1.4.269 to 1.4.284) it took about 100 seconds, 61 of them in CloudFormation, and `orca-serve` restarted once.
 
 ## Verification
@@ -299,7 +299,7 @@ bash upgrade_orca.sh --version <새 버전> --yes 2>&1 | sed -u -E "$MASK"
 ```
 
 - `upgrade_orca.sh`는 낮은 버전을 거부한 뒤 `deploy_orca.sh --attach <호스트 스택> --orca-version <새 버전> --yes`를 실행하고 이 스크립트가 배포 전에 릴리스에 서버 아키텍처용 RPM이 있는지 확인합니다.
-- `upgrade_orca.sh`는 `--no-pairing-output`, `--no-password-gate`, `--allow-native-clients`, `--web-acl-arn`을 넘기지 않습니다. 이 가운데 하나로 배포한 스택은 `deploy_orca.sh`를 같은 옵션과 `--orca-version <새 버전>`으로 직접 실행합니다. 그러지 않으면 스택이 그 옵션의 기본값으로 돌아갑니다(페어링 출력과 게이트가 다시 켜지고, 데스크톱 앱이 막히고, WAF web ACL 연결이 풀립니다).
+- `upgrade_orca.sh`는 `--no-pairing-output`과 `--no-password-gate`를 넘기지 않습니다. 이 가운데 하나로 배포한 스택은 `deploy_orca.sh`를 같은 옵션과 `--orca-version <새 버전>`으로 직접 실행합니다. 그러지 않으면 스택이 그 옵션의 기본값으로 돌아갑니다(페어링 출력과 게이트가 다시 켜집니다). `--allow-native-clients`와 `--web-acl-arn`은 따로 할 일이 없습니다. `deploy_orca.sh`가 배포된 스택의 값을 유지합니다. 2026-12-01에 두 옵션으로 배포한 스택에 옵션 없이 `deploy_orca.sh --preview`를 실행해 변경 세트에 `PairingInfo`만 있는 것을 확인했습니다. 그런 스택을 `upgrade_orca.sh`로 실제로 올려 본 적은 없습니다.
 - 2026-11-22에 업그레이드는 약 75초가 걸렸고 `orca-serve`는 한 번 재시작했습니다. 2026-12-01(1.4.269에서 1.4.284)에는 약 100초가 걸렸고 그 가운데 61초가 CloudFormation이었으며 `orca-serve`는 한 번 재시작했습니다.
 
 ## 검증

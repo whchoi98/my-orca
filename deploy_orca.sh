@@ -37,8 +37,8 @@ PASSWORD_GATE=true
 WEB_PASSWORD="${ORCA_WEB_PASSWORD:-}"
 PAIRING_OUTPUT=true
 ASSUME_YES=false
-ALLOW_NATIVE_CLIENTS=false
-WEB_ACL_ARN=""
+ALLOW_NATIVE_CLIENTS=""   # true 또는 false. 비워 두면 기존 스택의 값을 이어받습니다 (새 스택은 false)
+WEB_ACL_ARN=""            # ARN 또는 none. 비워 두면 기존 스택의 값을 이어받습니다
 PREVIEW=false
 ATTACH_TO=""
 ROLE_NAME_SUFFIX=""   # 전용 서버 스택만 씀
@@ -62,7 +62,10 @@ usage() {
   --stack-name <name>        스택 이름 (기본: OrcaServerStack)
   --allow-native-clients     데스크톱 Orca 앱이 붙도록 WebSocket은 암호 게이트 쿠키 없이 통과 (화면은 암호 유지,
                              소켓은 Orca 페어링 토큰만으로 보호되므로 --web-acl-arn과 함께 쓰기를 권장)
-  --web-acl-arn <arn>        CloudFront에 붙일 us-east-1 WAF web ACL ARN (infra-cdk: cdk deploy -c edgeWaf=true)
+  --no-native-clients        위 옵션으로 배포한 스택에서 다시 끔
+  --web-acl-arn <arn|none>   CloudFront에 붙일 us-east-1 WAF web ACL ARN (infra-cdk: cdk deploy -c edgeWaf=true).
+                             none은 연결을 끊음
+                             이 세 옵션은 주지 않으면 기존 스택의 값을 그대로 둡니다.
   --preview                  배포하지 않고 변경 세트만 만들어 보여 준 뒤 지움. 교체되거나 삭제되는 리소스가 있으면
                              종료 코드 3 (커스텀 리소스의 조건부 교체 표시는 알리기만 함)
   --yes                      확인 없이 진행
@@ -83,6 +86,7 @@ while [ "$#" -gt 0 ]; do
         --attach) ATTACH_TO="$2"; shift 2 ;;
         --yes|-y) ASSUME_YES=true; shift ;;
         --allow-native-clients) ALLOW_NATIVE_CLIENTS=true; shift ;;
+        --no-native-clients) ALLOW_NATIVE_CLIENTS=false; shift ;;
         --web-acl-arn) WEB_ACL_ARN="$2"; shift 2 ;;
         --preview) PREVIEW=true; shift ;;
         --help|-h) usage; exit 0 ;;
@@ -126,6 +130,29 @@ STACK_EXISTS=false
 if aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" >/dev/null 2>&1; then
     STACK_EXISTS=true
 fi
+
+# -------------------------------------------------------
+# 데스크톱 앱 옵션과 web ACL: 주지 않았으면 기존 스택의 값을 이어받습니다
+# -------------------------------------------------------
+# 배포된 템플릿에서 게이트 함수의 스위치와 배포(distribution)의 WebACLId를 읽습니다. upgrade_orca.sh처럼 이
+# 옵션들을 넘기지 않는 실행에서 게이트가 원래대로 돌아가거나 web ACL이 떨어지지 않게 합니다.
+NATIVE_KEPT=false
+WEB_ACL_KEPT=false
+if "$STACK_EXISTS" && { [ -z "$ALLOW_NATIVE_CLIENTS" ] || [ -z "$WEB_ACL_ARN" ]; }; then
+    read -r CUR_NATIVE CUR_WEB_ACL < <(aws cloudformation get-template --stack-name "$STACK_NAME" --region "$REGION" --output text \
+        --query "[contains(to_string(values(TemplateBody.Resources)[].Properties.FunctionCode), 'const ALLOW_NATIVE_WEBSOCKET = true;'), values(TemplateBody.Resources)[].Properties.DistributionConfig.WebACLId | [0]]" 2>/dev/null) \
+        || die "$STACK_NAME 의 템플릿을 읽지 못해 데스크톱 앱 옵션과 web ACL을 이어받을 수 없습니다. --allow-native-clients 또는 --no-native-clients, 그리고 --web-acl-arn <arn|none> 을 직접 주세요."
+    if [ -z "$ALLOW_NATIVE_CLIENTS" ] && [ "$CUR_NATIVE" = True ]; then
+        ALLOW_NATIVE_CLIENTS=true
+        NATIVE_KEPT=true
+    fi
+    if [ -z "$WEB_ACL_ARN" ] && [[ "${CUR_WEB_ACL:-}" == arn:* ]]; then
+        WEB_ACL_ARN="$CUR_WEB_ACL"
+        WEB_ACL_KEPT=true
+    fi
+fi
+[ "$ALLOW_NATIVE_CLIENTS" = true ] || ALLOW_NATIVE_CLIENTS=false
+[ "$WEB_ACL_ARN" != none ] || WEB_ACL_ARN=""
 
 # -------------------------------------------------------
 # 전용 서버: VPC와 인스턴스 타입
@@ -355,6 +382,12 @@ if "$PASSWORD_GATE"; then
     info "접속 암호: $( [ -n "$WEB_PASSWORD" ] && echo '배포 직후 적용' || { "$GATE_CONFIGURED" && echo '기존 암호 유지' || echo '최초 로그인 화면에서 설정 (get_pairing_url.sh 링크로 접속)'; } )"
 else
     info "접속 암호: 사용 안 함 (Orca 페어링만)"
+fi
+if "$ALLOW_NATIVE_CLIENTS"; then
+    info "데스크톱 앱: 쿠키 없는 WebSocket 허용$( "$NATIVE_KEPT" && echo ' (기존 스택의 값 유지)' )"
+fi
+if [ -n "$WEB_ACL_ARN" ]; then
+    info "WAF web ACL: ${WEB_ACL_ARN##*/webacl/}$( "$WEB_ACL_KEPT" && echo ' (기존 스택의 값 유지)' )"
 fi
 if "$PAIRING_OUTPUT"; then
     info "페어링 링크: 스택 출력에 포함 (서버 설치 완료까지 대기, 새 스택은 약 5~10분 추가)"

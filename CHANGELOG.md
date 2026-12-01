@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Keep the desktop app option and the WAF web ACL of a deployed stack when `deploy_orca.sh` runs again without `--allow-native-clients` and `--web-acl-arn`, so that `upgrade_orca.sh` works on such a stack. `--no-native-clients` and `--web-acl-arn none` turn them off
+
 ## [1.0.0] - 2026-12-01
 
 ### Added
@@ -66,6 +70,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html)을 따릅니다.
 
 ## [Unreleased]
+
+### Changed
+
+- `deploy_orca.sh`를 `--allow-native-clients`와 `--web-acl-arn` 없이 다시 실행해도 배포한 스택의 데스크톱 앱 옵션과 WAF web ACL을 유지하도록 변경. 그런 스택에서도 `upgrade_orca.sh`를 쓸 수 있음. 끄는 옵션은 `--no-native-clients`와 `--web-acl-arn none`
 
 ## [1.0.0] - 2026-12-01
 

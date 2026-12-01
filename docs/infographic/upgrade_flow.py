@@ -68,7 +68,6 @@ T = dict(
     avoid=[
         "서버에서 RPM을 직접 설치하면 스택의 OrcaVersion과 어긋나고, 다음 배포가 스택의 버전으로 되돌림",
         "낮은 버전 지정은 upgrade_orca.sh가 배포 전에 중단",
-        "--allow-native-clients, --web-acl-arn으로 배포한 스택은 upgrade_orca.sh 대신 같은 옵션을 붙인 deploy_orca.sh로 업그레이드",
     ],
     note=("2026-11-22(1.4.253에서 1.4.269)와 2026-12-01(1.4.269에서 1.4.284)에 올리며 확인, "
           "롤백과 페어링한 브라우저의 재접속은 실행으로 확인하지 않음"),
@@ -134,7 +133,6 @@ T_EN = dict(
     avoid=[
         "Installing the RPM by hand leaves the stack's OrcaVersion behind, and the next deploy puts the stack's version back",
         "A lower target version makes upgrade_orca.sh stop before it deploys",
-        "A stack deployed with --allow-native-clients or --web-acl-arn is upgraded with deploy_orca.sh and the same options, not upgrade_orca.sh",
     ],
     note=("Checked on 2026-11-22 (1.4.253 to 1.4.269) and 2026-12-01 (1.4.269 to 1.4.284), "
           "the rollback and paired-browser reconnect were not exercised"),
@@ -201,7 +199,7 @@ def s3(d, x, y, w, h, t):
     cy = section(d, x, y, w, h, 3, *t["s3"])
     ix, iw = x + 22, w - 44
     total = y + h - 20 - (cy + 6) - 28
-    parts = [("keep", "green", 0.385), ("change", "orange", 0.27), ("avoid", "pink", 0.345)]
+    parts = [("keep", "green", 0.39), ("change", "orange", 0.35), ("avoid", "pink", 0.26)]
     by = cy + 6
     for key, color, share in parts:
         bh = total * share

@@ -35,7 +35,6 @@
 | WAF web ACL | 범위 CLOUDFRONT, us-east-1의 별도 스택. 규칙은 AWS 관리형 IP 평판 목록(`AWSManagedRulesAmazonIpReputationList`)과 IP당 5분(300초) 2,000건 초과 차단이고 기본 동작은 허용 | `infra-cdk/lib/orca-edge-waf-stack.ts`의 `rateLimit`, `evaluationWindowSec`, `infra-cdk/bin/app.ts` |
 | web ACL 연결 | context `webAclArn`의 값을 배포의 `webAclId`로 넘김 | `infra-cdk/lib/orca-front-door.ts`의 `addDistribution` |
 | 기본 Orca 버전 | 1.4.284 | `infra-cdk/lib/orca-stack.ts`, `infra-cdk/lib/orca-attach-stack.ts`, `infra-tf/dedicated/variables.tf`, `infra-tf/attach/variables.tf` |
-| 옵션으로 배포한 스택의 업그레이드 | `upgrade_orca.sh`는 `--allow-native-clients`와 `--web-acl-arn`을 넘기지 못해 같은 옵션을 붙인 `deploy_orca.sh`를 씀 | `upgrade_orca.sh`, `deploy_orca.sh` |
 
 ## 실행으로 확인한 것 (2026-11-22, 서울 리전의 `--attach` 스택)
 

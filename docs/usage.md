@@ -147,7 +147,7 @@ The options `--region` (default: `AWS_REGION` or ap-northeast-2) and `--stack-na
 - **What it does not do**:
   - `upgrade_orca.sh` does not go back to a lower version and stops before deploying. A lower version is installed only in the automatic rollback of a failed upgrade.
   - When you use `deploy_orca.sh` directly and leave out `--orca-version`, an existing stack keeps its earlier value and is not upgraded.
-  - `upgrade_orca.sh` cannot pass `--allow-native-clients` and `--web-acl-arn`. Upgrade a stack deployed with them by running `deploy_orca.sh` with the same options and `--orca-version <version>`, or the desktop app is locked out again.
+  - A stack deployed with `--allow-native-clients` or `--web-acl-arn` keeps both through `upgrade_orca.sh`, because `deploy_orca.sh` reads them from the deployed stack.
 - **Do not use the manual installation below on the server of this stack.**
   - A manual installation changes only the server; the `OrcaVersion` of the stack stays at the old value.
   - If `infra-cdk/lib/host/*.sh` is then changed and deployed, the install resource runs again with the old version of the stack and the server goes back to that version.
@@ -337,7 +337,7 @@ bash upgrade_orca.sh --version 1.4.260   # 지정한 버전으로 (버전은 예
 - **하지 않는 것**:
   - `upgrade_orca.sh`는 낮은 버전으로 되돌리지 않고 배포 전에 멈춥니다. 낮은 버전 설치는 실패한 업그레이드의 자동 롤백에서만 일어납니다.
   - `deploy_orca.sh`를 직접 쓸 때 `--orca-version`을 빼면 기존 스택은 이전 값을 유지하므로 업그레이드되지 않습니다.
-  - `upgrade_orca.sh`는 `--allow-native-clients`와 `--web-acl-arn`을 넘기지 못합니다. 이 옵션으로 배포한 스택은 `deploy_orca.sh`에 같은 옵션과 `--orca-version <버전>`을 붙여 올립니다. 그러지 않으면 데스크톱 앱이 다시 막힙니다.
+  - `--allow-native-clients`나 `--web-acl-arn`으로 배포한 스택은 `upgrade_orca.sh`로 올려도 두 옵션이 유지됩니다. `deploy_orca.sh`가 배포된 스택에서 값을 읽기 때문입니다.
 - **이 스택의 서버에서는 아래 수동 설치를 쓰지 않습니다.**
   - 수동으로 설치하면 서버만 새 버전이 되고 스택의 `OrcaVersion`은 예전 값으로 남습니다.
   - 그 뒤 `infra-cdk/lib/host/*.sh`를 수정해 배포하면 설치 리소스가 스택의 예전 버전으로 다시 실행되어 서버가 그 예전 버전으로 되돌아갑니다.

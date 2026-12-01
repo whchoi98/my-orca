@@ -107,6 +107,7 @@ bash upgrade_orca.sh --version <버전> --yes     # 같은 필터를 거침
 (cd infra-cdk && npx cdk deploy <스택>-EdgeWaf -c edgeWaf=true -c stackName=<스택> --require-approval never)
 bash deploy_orca.sh --attach <호스트 스택> --allow-native-clients --web-acl-arn <WebAclArn> --preview --yes   # 변경 세트만 보여 줌
 bash deploy_orca.sh --attach <호스트 스택> --allow-native-clients --web-acl-arn <WebAclArn> --yes             # 승인을 받은 뒤, 같은 필터를 거침
+# 그 뒤의 배포와 upgrade_orca.sh는 두 옵션을 스택에서 이어받음. 끄려면 --no-native-clients, --web-acl-arn none
 
 # Terraform 배포. 계획만 보려면 --plan (아무것도 만들지 않음). 출력에 링크가 없어 필터가 필요 없음
 bash deploy_orca_tf.sh --attach <호스트 스택> --plan
@@ -126,7 +127,8 @@ bash cleanup.sh --tf attach
 알아 둘 점:
 
 - `npx cdk diff`는 `OrcaVersion`을 스택의 지금 값이 아니라 템플릿의 기본값으로 계산해 보여 줍니다(2026-11-22 확인). 버전이 움직이면 안 되는 배포에는 `--orca-version <지금 버전>`을 명시합니다. 옵션을 빼면 이전 값을 유지하도록 만들어져 있지만 그 경로는 기본값과 지금 값이 다른 상태에서 확인한 적이 없습니다
-- `deploy_orca.sh`는 `--no-pairing-output`, `--no-password-gate`, `--allow-native-clients`, `--web-acl-arn`을 이전 배포에서 이어받지 않습니다. 이 옵션으로 만든 스택은 다시 배포할 때마다 같은 옵션을 줍니다. `upgrade_orca.sh`는 이 옵션들을 넘기지 못하므로 그런 스택은 `deploy_orca.sh`에 같은 옵션과 `--orca-version <버전>`을 붙여 업그레이드합니다
+- `deploy_orca.sh`는 `--allow-native-clients`와 `--web-acl-arn`을 주지 않으면 배포된 스택의 값을 이어받습니다(템플릿에서 게이트 함수의 스위치와 배포의 `WebACLId`를 읽음). 그래서 이런 스택도 `upgrade_orca.sh`로 올립니다. 끄려면 `--no-native-clients`와 `--web-acl-arn none`을 줍니다. 템플릿을 읽지 못하면 멈춥니다. 2026-12-01에 두 옵션으로 배포한 스택에 옵션 없이 `--preview`를 실행해 변경 세트에 `PairingInfo`만 있는 것을 확인했습니다. 그런 스택을 `upgrade_orca.sh`로 실제로 올려 본 적은 없습니다
+- `deploy_orca.sh`는 `--no-pairing-output`과 `--no-password-gate`는 이어받지 않습니다. 이 옵션으로 만든 스택은 다시 배포할 때마다 같은 옵션을 주고, `upgrade_orca.sh`가 넘기지 못하므로 `deploy_orca.sh`에 같은 옵션과 `--orca-version <버전>`을 붙여 업그레이드합니다
 - `--allow-native-clients`는 쿠키 없는 WebSocket을 게이트에서 통과시킵니다(데스크톱 Orca 앱용). 그 스택에서는 페어링 코드만으로 서버에 붙을 수 있습니다. 2026-12-01에 `--attach` 스택에 배포해 CloudFront를 거친 WebSocket이 101, 화면과 자산이 401인 것을 확인했습니다. 데스크톱 앱으로 하는 실제 페어링과 전용 서버 스택의 배포는 확인하지 않았습니다. Terraform 코드에는 이 옵션과 WAF가 아직 없습니다
 - `deploy_orca.sh --preview`는 변경 세트를 만들어 보여 주고 지웁니다. 교체나 삭제가 있으면 `[STOP]`과 종료 코드 3으로 끝나고, 커스텀 리소스(`HostInstall`, `PairingInfo`)의 조건부 교체 표시는 알리기만 합니다
 - 전용 서버를 `--yes` 없이 배포하면 번호 메뉴로 리전, VPC(새로 만들기 또는 계정의 기존 VPC 목록), 인스턴스 타입을 고릅니다(`deploy_guide.sh`). 옵션으로 준 값은 묻지 않습니다. 기존 VPC는 서브넷을 CDK의 `Vpc.fromLookup`과 같은 기준으로 나눠 보여 주고, 퍼블릭 서브넷이 가용 영역 둘 이상에 있고 프라이빗 서브넷이 하나 이상 있어야 받습니다. 그 VPC에 SSM 엔드포인트가 이미 있으면 새로 만들지 않습니다

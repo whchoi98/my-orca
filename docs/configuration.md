@@ -38,7 +38,7 @@ CDK context for `--attach`: `attachTo`, `hostInstanceId`, `hostVpcId`, `hostList
 
 CDK context for the dedicated server: `useExistingVpc=true` with `vpcId=<id>` (existing VPC), `vpcCidr` (CIDR of the new VPC), `skipVpcEndpoints=true`, `passwordGate=false` (no password gate, `deploy_orca.sh --no-password-gate`), `pairingOutput=false` (keeps the pairing link out of the outputs, `--no-pairing-output`), `pairingRefresh` (when the value changes, the link is read again during the deployment), `roleNameSuffix`, `stackName`.
 
-CDK context for the desktop Orca app, on both stacks: `allowNativeClients=true` (the gate lets a WebSocket request through without the cookie, `deploy_orca.sh --allow-native-clients`) and `webAclArn=<arn>` (attaches a CLOUDFRONT-scope WAF web ACL in us-east-1 to the distribution, `--web-acl-arn`). Both are off by default and `deploy_orca.sh` does not carry them over from an earlier deployment. `edgeWaf=true` makes the app synthesize only the WAF stack `<stackName>-EdgeWaf` in us-east-1, and `wafRateLimit` sets its limit of requests per IP address per five minutes (default 2000). `deploy_orca.sh --preview` shows the change set of a deployment without running it.
+CDK context for the desktop Orca app, on both stacks: `allowNativeClients=true` (the gate lets a WebSocket request through without the cookie, `deploy_orca.sh --allow-native-clients`) and `webAclArn=<arn>` (attaches a CLOUDFRONT-scope WAF web ACL in us-east-1 to the distribution, `--web-acl-arn`). Both are off by default. On a deployed stack `deploy_orca.sh` keeps the values the stack has when the options are left out, and `--no-native-clients` and `--web-acl-arn none` turn them off. `edgeWaf=true` makes the app synthesize only the WAF stack `<stackName>-EdgeWaf` in us-east-1, and `wafRateLimit` sets its limit of requests per IP address per five minutes (default 2000). `deploy_orca.sh --preview` shows the change set of a deployment without running it.
 
 ## Outputs
 
@@ -120,7 +120,7 @@ Terraform 배포의 옵션과 변수는 [terraform.md](terraform.md#옵션과-�
 
 전용 서버의 CDK context: `useExistingVpc=true`와 `vpcId=<id>`(기존 VPC), `vpcCidr`(새 VPC의 CIDR), `skipVpcEndpoints=true`, `passwordGate=false`(암호 게이트 비활성화, `deploy_orca.sh --no-password-gate`), `pairingOutput=false`(페어링 링크를 출력에서 제외, `--no-pairing-output`), `pairingRefresh`(값이 바뀌면 배포 때 링크를 다시 읽음), `roleNameSuffix`, `stackName`.
 
-데스크톱 Orca 앱을 위한 CDK context(두 스택 공통): `allowNativeClients=true`(게이트가 쿠키 없는 WebSocket 요청을 통과시킴, `deploy_orca.sh --allow-native-clients`)와 `webAclArn=<arn>`(us-east-1의 CLOUDFRONT 범위 WAF web ACL을 배포에 연결, `--web-acl-arn`). 둘 다 기본은 꺼져 있고 `deploy_orca.sh`는 이전 배포에서 이어받지 않습니다. `edgeWaf=true`를 주면 앱이 us-east-1의 WAF 스택 `<stackName>-EdgeWaf`만 합성하고 `wafRateLimit`가 IP 주소 하나당 5분 요청 수 제한을 정합니다(기본 2000). `deploy_orca.sh --preview`는 배포를 실행하지 않고 변경 세트만 보여 줍니다.
+데스크톱 Orca 앱을 위한 CDK context(두 스택 공통): `allowNativeClients=true`(게이트가 쿠키 없는 WebSocket 요청을 통과시킴, `deploy_orca.sh --allow-native-clients`)와 `webAclArn=<arn>`(us-east-1의 CLOUDFRONT 범위 WAF web ACL을 배포에 연결, `--web-acl-arn`). 둘 다 기본은 꺼져 있습니다. 이미 배포한 스택에서는 옵션을 주지 않으면 `deploy_orca.sh`가 스택의 지금 값을 유지하고, 끄려면 `--no-native-clients`와 `--web-acl-arn none`을 줍니다. `edgeWaf=true`를 주면 앱이 us-east-1의 WAF 스택 `<stackName>-EdgeWaf`만 합성하고 `wafRateLimit`가 IP 주소 하나당 5분 요청 수 제한을 정합니다(기본 2000). `deploy_orca.sh --preview`는 배포를 실행하지 않고 변경 세트만 보여 줍니다.
 
 ## 출력
 
