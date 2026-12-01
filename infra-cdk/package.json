@@ -1,6 +1,6 @@
 {
   "name": "my-orca-infra-cdk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Orca headless server on EC2 behind CloudFront and ALB - CDK",
   "private": true,
   "bin": {

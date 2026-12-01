@@ -15,9 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Changed
 
-- Keep the desktop app option and the WAF web ACL of a deployed stack when `deploy_orca.sh` runs again without `--allow-native-clients` and `--web-acl-arn`, so that `upgrade_orca.sh` works on such a stack. `--no-native-clients` and `--web-acl-arn none` turn them off
+- Keep the desktop app option and the WAF web ACL of a deployed stack when `deploy_orca.sh` runs again without `--allow-native-clients` and `--web-acl-arn`, so that `upgrade_orca.sh` works on such a stack. Until 1.0.0 such a run turned both off; turning them off now takes `--no-native-clients` and `--web-acl-arn none`
 
 ### Fixed
 
@@ -75,9 +77,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Changed
 
-- `deploy_orca.sh`를 `--allow-native-clients`와 `--web-acl-arn` 없이 다시 실행해도 배포한 스택의 데스크톱 앱 옵션과 WAF web ACL을 유지하도록 변경. 그런 스택에서도 `upgrade_orca.sh`를 쓸 수 있음. 끄는 옵션은 `--no-native-clients`와 `--web-acl-arn none`
+- `deploy_orca.sh`를 `--allow-native-clients`와 `--web-acl-arn` 없이 다시 실행해도 배포한 스택의 데스크톱 앱 옵션과 WAF web ACL을 유지하도록 변경. 그런 스택에서도 `upgrade_orca.sh`를 쓸 수 있음. 1.0.0까지는 그렇게 실행하면 둘 다 꺼졌고, 이제 끄려면 `--no-native-clients`와 `--web-acl-arn none`을 줌
 
 ### Fixed
 
@@ -123,5 +127,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/setup.sh`가 `deploy_guide.sh`에 실행 권한을 줘서 저장소를 받은 직후의 작업 트리가 변경으로 잡히던 문제 수정
 - Orca 1.4.284가 로그 문구를 `app.asar`에 두지 않아 업그레이드 런북의 사전 점검이 `app.asar.unpacked`도 찾도록 수정
 
-[Unreleased]: https://github.com/whchoi98/my-orca/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/whchoi98/my-orca/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/whchoi98/my-orca/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/whchoi98/my-orca/releases/tag/v1.0.0
