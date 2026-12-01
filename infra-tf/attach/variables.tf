@@ -62,11 +62,11 @@ variable "host_label" {
 variable "orca_version" {
   description = "Orca release to install (github.com/stablyai/orca/releases, without the leading v). Changing it upgrades the host in place."
   type        = string
-  default     = "1.4.269"
+  default     = "1.4.284"
 
   validation {
     condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.orca_version))
-    error_message = "orca_version must look like 1.4.269."
+    error_message = "orca_version must look like 1.4.284."
   }
 }
 

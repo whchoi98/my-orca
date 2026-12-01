@@ -28,7 +28,7 @@ The options and variables of the Terraform deployment are in [terraform.md](terr
 | Parameter | Description | Default |
 |---|---|---|
 | InstanceType | EC2 instance type (ARM64 Graviton recommended, some x86 types allowed) | r6g.xlarge |
-| OrcaVersion | Orca release to install. An `--attach` stack upgrades to the new value when it changes (`upgrade_orca.sh`); the dedicated server stack uses it only for the first installation | Latest release at deploy time (template default 1.4.269) |
+| OrcaVersion | Orca release to install. An `--attach` stack upgrades to the new value when it changes (`upgrade_orca.sh`); the dedicated server stack uses it only for the first installation | Latest release at deploy time (template default 1.4.284) |
 | CloudFrontPrefixListId | ID of the CloudFront origin-facing managed prefix list | (looked up by the deploy script) |
 | VpcName | Name tag of the new VPC | orca-vpc |
 
@@ -110,7 +110,7 @@ Terraform 배포의 옵션과 변수는 [terraform.md](terraform.md#옵션과-�
 | 파라미터 | 설명 | 기본값 |
 |---|---|---|
 | InstanceType | EC2 인스턴스 타입 (ARM64 Graviton 권장, x86 일부 허용) | r6g.xlarge |
-| OrcaVersion | 설치할 Orca 릴리스. `--attach` 스택은 값이 바뀌면 그 버전으로 업그레이드하고(`upgrade_orca.sh`) 전용 서버 스택은 최초 설치에만 씁니다 | 배포 시점 최신 릴리스 (템플릿 기본값 1.4.269) |
+| OrcaVersion | 설치할 Orca 릴리스. `--attach` 스택은 값이 바뀌면 그 버전으로 업그레이드하고(`upgrade_orca.sh`) 전용 서버 스택은 최초 설치에만 씁니다 | 배포 시점 최신 릴리스 (템플릿 기본값 1.4.284) |
 | CloudFrontPrefixListId | CloudFront origin-facing managed prefix list의 ID | (배포 스크립트가 조회) |
 | VpcName | 새 VPC의 Name 태그 | orca-vpc |
 

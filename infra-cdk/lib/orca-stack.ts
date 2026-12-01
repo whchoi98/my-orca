@@ -45,7 +45,7 @@ export class OrcaStack extends cdk.Stack {
 
     const orcaVersion = new cdk.CfnParameter(this, 'OrcaVersion', {
       type: 'String',
-      default: '1.4.269',
+      default: '1.4.284',
       allowedPattern: '^[0-9]+\\.[0-9]+\\.[0-9]+$',
       description: 'Orca release to install (github.com/stablyai/orca/releases, without the leading v)',
     });

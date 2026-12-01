@@ -89,7 +89,7 @@ The table lists the options of `deploy_orca_tf.sh` and the Terraform variables t
 | `--region <region>` | `region` | Region of the deployment | saved value, else `AWS_REGION` or ap-northeast-2 |
 | `--name <name>` | `name` | Deployment name and prefix of every resource name (2 to 24 lowercase letters, digits or hyphens) | `orca-server`, or `orca-on-vscode` on an existing server |
 | `--instance-type <type>` | `instance_type` | EC2 instance type of the dedicated server | r6g.xlarge |
-| `--orca-version <x.y.z>` | `orca_version` | Orca release to install | saved value, else the latest GitHub release (variable default 1.4.269) |
+| `--orca-version <x.y.z>` | `orca_version` | Orca release to install | saved value, else the latest GitHub release (variable default 1.4.284) |
 | `--vpc-id <vpc-id>` | `vpc_id` | Existing VPC for the dedicated server. Its subnets are checked before the deployment | new VPC 10.253.0.0/16 |
 | `--alb-subnets <a,b>` | `alb_subnet_ids` | Two or more public subnets of the existing VPC in different Availability Zones | one public subnet per Availability Zone, found in the VPC |
 | `--instance-subnet <id>` | `instance_subnet_id` | Private subnet of the existing VPC with a route out to the internet | the first private subnet found in the VPC |
@@ -189,7 +189,7 @@ terraform -chdir=infra-tf/attach apply
 | `--region <region>` | `region` | 배포 리전 | 저장된 값, 없으면 `AWS_REGION` 또는 ap-northeast-2 |
 | `--name <name>` | `name` | 배포 이름. 모든 리소스 이름의 앞부분(소문자, 숫자, 하이픈 2자에서 24자) | `orca-server`, 기존 서버에 추가하면 `orca-on-vscode` |
 | `--instance-type <type>` | `instance_type` | 전용 서버의 EC2 인스턴스 타입 | r6g.xlarge |
-| `--orca-version <x.y.z>` | `orca_version` | 설치할 Orca 릴리스 | 저장된 값, 없으면 GitHub 최신 릴리스 (변수 기본값 1.4.269) |
+| `--orca-version <x.y.z>` | `orca_version` | 설치할 Orca 릴리스 | 저장된 값, 없으면 GitHub 최신 릴리스 (변수 기본값 1.4.284) |
 | `--vpc-id <vpc-id>` | `vpc_id` | 전용 서버가 쓸 기존 VPC. 배포 전에 서브넷을 확인함 | 새 VPC 10.253.0.0/16 |
 | `--alb-subnets <a,b>` | `alb_subnet_ids` | 기존 VPC의 퍼블릭 서브넷 둘 이상. 가용 영역이 달라야 함 | VPC에서 찾은 퍼블릭 서브넷을 가용 영역마다 하나씩 |
 | `--instance-subnet <id>` | `instance_subnet_id` | 기존 VPC의 프라이빗 서브넷. 인터넷으로 나가는 경로가 있어야 함 | VPC에서 찾은 첫 프라이빗 서브넷 |

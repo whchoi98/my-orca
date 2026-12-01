@@ -185,13 +185,13 @@ bash deploy_orca_tf.sh --attach VscodeServerStack --orca-version 1.4.260   # the
 - On a dedicated server a changed `orca_version` is not applied to the existing instance, so use the manual installation above.
 - The steps and the checks are in [docs/runbooks/upgrade-orca.md](runbooks/upgrade-orca.md).
 
-## Known Limitations (as of Orca v1.4.269)
+## Known Limitations (as of Orca v1.4.284)
 
 - `orca-ide pair` and the `--allow-public` and `--refuse-public` options are in the releases from v1.4.254.
   - `orca-ide pair` creates a new pairing code without restarting the server. The scripts of this project do not use it yet; they restart the server with `get_pairing_url.sh --restart` to get the link again.
   - `orca-ide serve` refuses connections from public addresses by default. This setup starts in the state that accepts every address because `--pairing-address` is a host name (the CloudFront domain), as the `Accepting connections from any address` line in the start log shows. The actual connections also arrive from the private addresses of the ALB, so `--allow-public` is not needed.
 - (Checked on v1.4.253, not checked again on later versions) The unit created by `orca serve service install` adds `--no-pairing` and prints no pairing link. `--supervise` also hides the link when stdout is not a terminal (journald). So this stack writes its own system unit with `User=ec2-user` (`/etc/systemd/system/orca-serve.service`) without the two options, and systemd `Restart=on-failure` takes care of restarts.
-- Upstream advises against exposing the Orca port directly to the internet. This setup hides the origin behind the CloudFront password gate, the header check and the prefix list. The password gate cannot limit the request rate at the edge, so use a password of 12 characters or more. To narrow access further, add AWS WAF (rate-based rule, IP allowlist) to CloudFront (WAF for CloudFront is created in us-east-1).
+- Upstream advises against exposing the Orca port directly to the internet. This setup hides the origin behind the CloudFront password gate, the header check and the prefix list. The password gate cannot limit the request rate at the edge, so use a password of 12 characters or more. To limit the rate, attach the optional WAF web ACL of this project (IP reputation list and a request limit per IP address, created in us-east-1) with `--web-acl-arn`, as described in [Connect the Desktop Orca App](deployment.md#connect-the-desktop-orca-app---allow-native-clients). An IP allowlist is not part of that web ACL.
 
 ---
 
@@ -375,10 +375,10 @@ bash deploy_orca_tf.sh --attach VscodeServerStack --orca-version 1.4.260   # 버
 - 전용 서버에서는 `orca_version`을 바꿔도 이미 만든 인스턴스에 반영되지 않으므로 위의 수동 설치를 씁니다.
 - 순서와 확인 항목은 [docs/runbooks/upgrade-orca.md](runbooks/upgrade-orca.md)에 있습니다.
 
-## 알려진 제약 (Orca v1.4.269 기준)
+## 알려진 제약 (Orca v1.4.284 기준)
 
 - `orca-ide pair`와 `--allow-public`, `--refuse-public` 옵션은 v1.4.254부터 릴리스에 들어 있습니다.
   - `orca-ide pair`는 서버를 재시작하지 않고 페어링 코드를 새로 만듭니다. 이 프로젝트의 스크립트는 아직 쓰지 않고 `get_pairing_url.sh --restart`로 서버를 재시작해 링크를 다시 받습니다.
   - `orca-ide serve`는 공인 주소에서 온 연결을 기본으로 거부합니다. 이 구성은 `--pairing-address`가 호스트 이름(CloudFront 도메인)이라 모든 주소를 받는 상태로 시작합니다(시작 로그의 `Accepting connections from any address` 줄). 실제 연결도 ALB의 사설 주소에서 들어오므로 `--allow-public`이 필요 없습니다.
 - (v1.4.253에서 확인, 이후 버전에서는 다시 확인하지 않음) `orca serve service install`이 만드는 유닛은 `--no-pairing`을 붙여 페어링 링크를 출력하지 않습니다. `--supervise`도 stdout이 터미널이 아니면(journald) 링크를 숨깁니다. 그래서 이 스택은 두 옵션 없이 `User=ec2-user` 시스템 유닛(`/etc/systemd/system/orca-serve.service`)을 직접 쓰고 재시작은 systemd의 `Restart=on-failure`가 맡습니다.
-- upstream은 Orca 포트를 인터넷에 직접 노출하지 말라고 권고합니다. 이 구성은 CloudFront 암호 게이트, 헤더 검증, prefix list로 오리진을 감춥니다. 암호 게이트는 엣지에서 요청 횟수를 제한하지 못하므로 12자 이상의 암호를 씁니다. 접근을 더 좁히려면 CloudFront에 AWS WAF(rate-based rule, IP allowlist)를 추가합니다(CloudFront용 WAF는 us-east-1에 만듭니다).
+- upstream은 Orca 포트를 인터넷에 직접 노출하지 말라고 권고합니다. 이 구성은 CloudFront 암호 게이트, 헤더 검증, prefix list로 오리진을 감춥니다. 암호 게이트는 엣지에서 요청 횟수를 제한하지 못하므로 12자 이상의 암호를 씁니다. 요청 횟수를 제한하려면 이 프로젝트의 선택 사항인 WAF web ACL(IP 평판 목록과 IP당 요청 수 제한, us-east-1에 생성)을 `--web-acl-arn`으로 연결합니다. 방법은 [데스크톱 Orca 앱 연결](deployment.md#데스크톱-orca-앱-연결---allow-native-clients)에 있습니다. IP 허용 목록은 그 web ACL에 들어 있지 않습니다.

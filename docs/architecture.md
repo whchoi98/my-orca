@@ -190,7 +190,7 @@ The figure compares what the two stacks create and how each one installs, upgrad
 ### Parameters and Context
 | Name | Kind | Default | Used by |
 |------|------|---------|---------|
-| `OrcaVersion` | Parameter | 1.4.269 | Both stacks. In the attach stack a new value upgrades the host in place |
+| `OrcaVersion` | Parameter | 1.4.284 | Both stacks. In the attach stack a new value upgrades the host in place |
 | `InstanceType` | Parameter | r6g.xlarge | Dedicated stack |
 | `CloudFrontPrefixListId` | Parameter | looked up by `deploy_orca.sh` | Dedicated stack |
 | `VpcName` | Parameter | orca-vpc | Dedicated stack |
@@ -212,7 +212,7 @@ The figure compares what the two stacks create and how each one installs, upgrad
 Resource names start with the variable `name` (default `orca-server`, or `orca-on-vscode` in attach mode). The options and variables are listed in [terraform.md](terraform.md#options-and-variables). A read-only `terraform plan` on 2026-11-22 showed 55 resources to add for the dedicated mode and 21 for the attach mode. Nothing was applied.
 
 ### Deployed Resources
-- Checked on 2026-11-22: one attach stack, OrcaOnVscodeStack, in ap-northeast-2 on the host stack VscodeServerStack, with `OrcaVersion` 1.4.269 and both target groups healthy.
+- Checked on 2026-12-01: one attach stack, OrcaOnVscodeStack, in ap-northeast-2 on the host stack VscodeServerStack, with `OrcaVersion` 1.4.284 and both target groups healthy. It is deployed with `--allow-native-clients`, and its distribution uses the web ACL of the stack OrcaOnVscodeStack-EdgeWaf in us-east-1.
 - Resource count of that stack (checked on 2026-11-21): 1 distribution, 1 function, 1 KeyValueStore, 1 secret, 2 target groups, 2 listener rules, 2 security group ingress rules, 10 Lambda functions, 2 state machines, 2 log groups, 2 custom resources.
 - Checked on 2026-11-21: no dedicated stack (OrcaServerStack) exists in ap-northeast-2.
 - No Terraform deployment exists. On 2026-11-23 the dedicated server was deployed twice with Terraform for verification (a new VPC and an existing VPC) and destroyed, and the same was done with CDK under test stack names. The configuration for an existing server was only planned, read-only.
@@ -433,7 +433,7 @@ flowchart LR
 ### 파라미터와 context
 | 이름 | 종류 | 기본값 | 쓰는 곳 |
 |------|------|--------|---------|
-| `OrcaVersion` | 파라미터 | 1.4.269 | 두 스택. 추가 스택은 값을 바꾸면 호스트를 그 버전으로 업그레이드 |
+| `OrcaVersion` | 파라미터 | 1.4.284 | 두 스택. 추가 스택은 값을 바꾸면 호스트를 그 버전으로 업그레이드 |
 | `InstanceType` | 파라미터 | r6g.xlarge | 전용 서버 스택 |
 | `CloudFrontPrefixListId` | 파라미터 | `deploy_orca.sh`가 조회 | 전용 서버 스택 |
 | `VpcName` | 파라미터 | orca-vpc | 전용 서버 스택 |
@@ -455,7 +455,7 @@ flowchart LR
 리소스 이름은 변수 `name`(기본값 `orca-server`, 기존 서버에 추가하는 구성은 `orca-on-vscode`)으로 시작합니다. 옵션과 변수는 [terraform.md](terraform.md#옵션과-변수)에 있습니다. 2026-11-22의 읽기 전용 `terraform plan`은 전용 서버 방식에 55개, 기존 서버에 추가하는 방식에 21개의 리소스를 만든다고 보여 줬습니다. 적용한 것은 없습니다.
 
 ### 배포된 리소스
-- 2026-11-22에 확인: 추가 스택 하나(OrcaOnVscodeStack)가 ap-northeast-2에서 호스트 스택 VscodeServerStack 위에 있고 `OrcaVersion`은 1.4.269이며 대상 그룹 둘이 모두 healthy입니다.
+- 2026-12-01에 확인: 추가 스택 하나(OrcaOnVscodeStack)가 ap-northeast-2에서 호스트 스택 VscodeServerStack 위에 있고 `OrcaVersion`은 1.4.284이며 대상 그룹 둘이 모두 healthy입니다. `--allow-native-clients`로 배포했고 배포(distribution)에는 us-east-1의 스택 OrcaOnVscodeStack-EdgeWaf가 만든 web ACL이 연결되어 있습니다.
 - 그 스택의 리소스 수(2026-11-21에 확인): 배포 1, 함수 1, KeyValueStore 1, 비밀값 1, 대상 그룹 2, 리스너 규칙 2, 보안 그룹 인바운드 규칙 2, Lambda 함수 10, 상태 머신 2, 로그 그룹 2, 커스텀 리소스 2.
 - 2026-11-21에 확인: ap-northeast-2에 전용 서버 스택(OrcaServerStack)은 없습니다.
 - Terraform으로 배포한 것은 없습니다. 2026-11-23에 확인을 위해 전용 서버를 Terraform으로 두 번(새 VPC와 기존 VPC) 배포했다가 지웠고, CDK로도 시험용 스택 이름으로 같은 확인을 했습니다. 기존 서버에 추가하는 구성은 읽기 전용 계획만 실행했습니다.

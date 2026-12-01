@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Change the default Orca version of both stacks to 1.4.269
+- Change the default Orca version of both stacks to 1.4.284
 - Install `dbus-tools` with the runtime dependencies, because the Orca RPM requires `/usr/bin/dbus-send` from 1.4.269
 - Install `libsecret` and `mesa-libgbm` with the runtime dependencies, because the Orca 1.4.284 RPM requires them
 - Recognize a WebSocket upgrade in the gate function by the `Sec-WebSocket-Key` and `Sec-WebSocket-Version` headers, because a CloudFront Function does not receive the `Upgrade` header
@@ -87,7 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- 두 스택의 기본 Orca 버전을 1.4.269로 변경
+- 두 스택의 기본 Orca 버전을 1.4.284로 변경
 - Orca RPM이 1.4.269부터 `/usr/bin/dbus-send`를 요구해 실행 의존 패키지에 `dbus-tools` 설치 추가로 변경
 - Orca 1.4.284의 RPM이 요구해 실행 의존 패키지에 `libsecret`과 `mesa-libgbm` 설치 추가로 변경
 - CloudFront Function에 `Upgrade` 헤더가 전달되지 않아 게이트 함수가 WebSocket 업그레이드를 `Sec-WebSocket-Key`와 `Sec-WebSocket-Version` 헤더로 알아보도록 변경
