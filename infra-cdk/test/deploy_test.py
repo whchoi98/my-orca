@@ -54,7 +54,7 @@ case "$1 $2" in
         fi ;;
     "cloudformation list-stack-resources")
         if [[ "$all" == *"AWS::EC2::VPCEndpoint"* ]]; then printf '%b' "${FAKE_OWNED:-}"
-        elif [[ "$all" == *"AWS::EC2::Instance"* ]]; then echo "i-0123456789abcdef0"
+        elif [[ "$all" == *"AWS::EC2::Instance"* ]]; then echo "${FAKE_INSTANCES-i-0123456789abcdef0}"
         elif [[ "$all" == *"::Listener"* ]]; then echo "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:listener/app/host/0123456789abcdef/0123456789abcdef"
         else echo "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/host/0123456789abcdef"
         fi ;;
@@ -64,8 +64,9 @@ case "$1 $2" in
     "ec2 describe-instances") printf '%s\t%s\t%s\t%s\n' "__VPC__" "sg-0123456789abcdef0" arm64 "arn:aws:iam::123456789012:instance-profile/host-profile" ;;
     "elbv2 describe-load-balancers") printf '%s\t%s\n' "host-alb.example.test" "sg-0123456789abcdef1" ;;
     "elbv2 describe-listeners") printf '80\tHTTP\n' ;;
-    "ec2 describe-security-group-rules"|"elbv2 describe-rules") ;;
-    "ssm describe-instance-information") echo Online ;;
+    "ec2 describe-security-group-rules") echo "${FAKE_OPEN_RULES:-}" ;;
+    "elbv2 describe-rules") echo "${FAKE_USED:-}" ;;
+    "ssm describe-instance-information") echo "${FAKE_PING:-Online}" ;;
     "cloudfront-keyvaluestore get-key") exit 254 ;;
     "ec2 describe-vpcs") cat "$FAKE_DIR/vpcs.json" ;;
     "ec2 describe-subnets"|"ec2 describe-route-tables")
@@ -400,6 +401,43 @@ class DeployScriptTest(unittest.TestCase):
         self.assertNotIn("[VPC]", r.stdout)
         self.assertNotIn("[인스턴스 타입]", r.stdout)
         self.assertTrue(self.asked_aws("--region ap-northeast-3"))
+
+    def test_attach_precondition_failures(self):
+        cases = {
+            "ALB open to the world": ({"FAKE_OPEN_RULES": "sgr-0123456789abcdef0"}, "인터넷 전체에 열려 있습니다 (sgr-0123456789abcdef0)"),
+            "SSM agent offline": ({"FAKE_PING": "ConnectionLost"}, "SSM 에이전트가 온라인이 아닙니다"),
+            "rule priority taken": ({"FAKE_USED": "10"}, "우선순위 10 가 이미 사용 중"),
+            "no instance in the host stack": ({"FAKE_INSTANCES": ""}, "Host 스택에 AWS::EC2::Instance 리소스가 없습니다"),
+            "two instances in the host stack": ({"FAKE_INSTANCES": "i-0123456789abcdef0\ti-0123456789abcdef1"},
+                                                "Host 스택에 AWS::EC2::Instance 리소스가 여러 개라 고를 수 없습니다"),
+        }
+        for name, (env, message) in cases.items():
+            with self.subTest(name):
+                r = self.run_script("--attach", "Host", "--yes", **env)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(f"[ERROR] ", r.stderr)
+                self.assertIn(message, r.stderr)
+                self.assertEqual(self.lines("npx-calls"), [])
+
+    def test_interactive_password_is_checked_and_can_be_skipped(self):
+        # region default, a short password, two that differ, then Enter to set it at the first login, yes
+        r = self.run_script("--attach", "Host", stdin="\nshort\nshort\nlongpassword1\nlongpassword2\n\ny\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("접속 암호를 지금 정하거나", r.stdout)
+        self.assertIn("[!] 8자 이상이어야 합니다.", r.stdout)
+        self.assertIn("[!] 두 암호가 다릅니다.", r.stdout)
+        self.assertIn("접속 암호: 최초 로그인 화면에서 설정", r.stdout)
+        self.cdk_deploy()
+
+    def test_interactive_password_keeps_its_spaces(self):
+        fake = self.tmp / "set_password.sh"
+        fake.write_text('#!/bin/bash\necho "$*" > "$FAKE_DIR/set-password-args"\ncat > "$FAKE_DIR/set-password-stdin"\n')
+        r = self.run_script("--attach", "Host", stdin="\n  spaced pass  \n  spaced pass  \ny\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.tmp / "set-password-stdin").read_text(), "  spaced pass  \n")
+        self.assertIn("--password-stdin", (self.tmp / "set-password-args").read_text())
+        self.assertNotIn("spaced pass", r.stdout + r.stderr)
+        self.assertNotIn("spaced pass", "\n".join(self.lines("npx-calls") + self.lines("aws-calls")))
 
     # ---------------- desktop app options and the preview ----------------
     def test_native_client_options_reach_cdk_only_when_given(self):

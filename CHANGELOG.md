@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Keep the desktop app option and the WAF web ACL of a deployed stack when `deploy_orca.sh` runs again without `--allow-native-clients` and `--web-acl-arn`, so that `upgrade_orca.sh` works on such a stack. `--no-native-clients` and `--web-acl-arn none` turn them off
 
+### Fixed
+
+- Fix the access password prompt of `deploy_orca.sh` so that a password keeps its leading and trailing spaces
+
 ## [1.0.0] - 2026-12-01
 
 ### Added
@@ -74,6 +78,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `deploy_orca.sh`를 `--allow-native-clients`와 `--web-acl-arn` 없이 다시 실행해도 배포한 스택의 데스크톱 앱 옵션과 WAF web ACL을 유지하도록 변경. 그런 스택에서도 `upgrade_orca.sh`를 쓸 수 있음. 끄는 옵션은 `--no-native-clients`와 `--web-acl-arn none`
+
+### Fixed
+
+- `deploy_orca.sh`의 접속 암호 입력이 암호 앞뒤의 공백을 잘라 내던 문제 수정
 
 ## [1.0.0] - 2026-12-01
 

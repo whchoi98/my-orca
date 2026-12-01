@@ -16,7 +16,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CDK_DIR="$SCRIPT_DIR/infra-cdk"
-# 리전, VPC, 인스턴스 타입을 고르는 대화형 안내 (guide_로 시작하는 함수)
+# 대화형 안내와 deploy_orca_tf.sh와 함께 쓰는 배포 전 확인 (guide_로 시작하는 함수)
 # shellcheck source=deploy_guide.sh
 source "$SCRIPT_DIR/deploy_guide.sh"
 
@@ -235,17 +235,10 @@ fi
 if [ -n "$ATTACH_TO" ]; then
     aws cloudformation describe-stacks --stack-name "$ATTACH_TO" --region "$REGION" >/dev/null 2>&1 \
         || die "호스트 스택 $ATTACH_TO ($REGION)을 찾지 못했습니다."
-    host_resource() {  # <resource type>: 호스트 스택에 정확히 하나만 있어야 합니다.
-        local ids
-        ids=$(aws cloudformation list-stack-resources --stack-name "$ATTACH_TO" --region "$REGION" \
-            --query "StackResourceSummaries[?ResourceType=='$1'].PhysicalResourceId" --output text)
-        [ -n "$ids" ] && [ "$ids" != None ] || die "$ATTACH_TO 스택에 $1 리소스가 없습니다."
-        [ "$(wc -w <<<"$ids")" -eq 1 ] || die "$ATTACH_TO 스택에 $1 리소스가 여러 개라 고를 수 없습니다."
-        echo "$ids"
-    }
-    HOST_INSTANCE_ID=$(host_resource AWS::EC2::Instance)
-    HOST_LISTENER_ARN=$(host_resource AWS::ElasticLoadBalancingV2::Listener)
-    HOST_LB_ARN=$(host_resource AWS::ElasticLoadBalancingV2::LoadBalancer)
+    # 호스트 스택에 종류마다 정확히 하나만 있어야 합니다.
+    HOST_INSTANCE_ID=$(guide_host_resource "$ATTACH_TO" "$REGION" AWS::EC2::Instance)
+    HOST_LISTENER_ARN=$(guide_host_resource "$ATTACH_TO" "$REGION" AWS::ElasticLoadBalancingV2::Listener)
+    HOST_LB_ARN=$(guide_host_resource "$ATTACH_TO" "$REGION" AWS::ElasticLoadBalancingV2::LoadBalancer)
     read -r HOST_VPC_ID HOST_INSTANCE_SG HOST_ARCH HOST_PROFILE_ARN < <(aws ec2 describe-instances \
         --region "$REGION" --instance-ids "$HOST_INSTANCE_ID" --output text \
         --query 'Reservations[0].Instances[0].[VpcId,SecurityGroups[0].GroupId,Architecture,IamInstanceProfile.Arn]')
@@ -259,19 +252,13 @@ if [ -n "$ATTACH_TO" ]; then
         --query 'Listeners[0].[Port,Protocol]' --output text)" = "80	HTTP" ] \
         || die "호스트 ALB 리스너가 HTTP:80이 아닙니다 (CloudFront 오리진은 HTTP:80으로 연결)."
     # CloudFront를 거치지 않는 경로가 열려 있으면 Orca 헤더 값만이 보호 수단이 됩니다.
-    OPEN_RULES=$(aws ec2 describe-security-group-rules --region "$REGION" \
-        --filters "Name=group-id,Values=$HOST_ALB_SG" \
-        --query "SecurityGroupRules[?!IsEgress && (CidrIpv4=='0.0.0.0/0' || CidrIpv6=='::/0')].SecurityGroupRuleId" \
-        --output text)
-    [ -z "$OPEN_RULES" ] || [ "$OPEN_RULES" = None ] || die "호스트 ALB 보안 그룹($HOST_ALB_SG)이 인터넷 전체에 열려 있습니다 ($OPEN_RULES). CloudFront 접두사 목록만 허용하도록 먼저 고치세요."
+    OPEN_RULES=$(guide_open_ingress_rules "$REGION" "$HOST_ALB_SG")
+    [ -z "$OPEN_RULES" ] || die "호스트 ALB 보안 그룹($HOST_ALB_SG)이 인터넷 전체에 열려 있습니다 ($OPEN_RULES). CloudFront 접두사 목록만 허용하도록 먼저 고치세요."
     if ! "$STACK_EXISTS"; then
-        USED=$(aws elbv2 describe-rules --region "$REGION" --listener-arn "$HOST_LISTENER_ARN" \
-            --query "Rules[?Priority=='5' || Priority=='10'].Priority" --output text)
+        USED=$(guide_used_priorities "$REGION" "$HOST_LISTENER_ARN" 5 10)
         [ -z "$USED" ] || die "호스트 리스너의 규칙 우선순위 $USED 가 이미 사용 중입니다 (-c orcaRulePriority / gateSetupRulePriority 로 바꿀 수 있음)."
     fi
-    [ "$(aws ssm describe-instance-information --region "$REGION" \
-        --filters "Key=InstanceIds,Values=$HOST_INSTANCE_ID" \
-        --query 'InstanceInformationList[0].PingStatus' --output text)" = Online ] \
+    guide_ssm_online "$REGION" "$HOST_INSTANCE_ID" \
         || die "호스트 $HOST_INSTANCE_ID 의 SSM 에이전트가 온라인이 아닙니다 (Orca는 SSM Run Command로 설치)."
     info "호스트: $HOST_INSTANCE_ID ($HOST_ARCH, $HOST_VPC_ID), ALB $HOST_ALB_DNS, 역할 $HOST_ROLE"
 fi
@@ -288,16 +275,12 @@ else
     esac
 fi
 if [ -z "$ORCA_VERSION" ] && ! "$STACK_EXISTS"; then
-    ORCA_VERSION=$(curl -fsSL https://api.github.com/repos/stablyai/orca/releases/latest \
-        | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))') \
+    ORCA_VERSION=$(guide_latest_orca_version) \
         || die "Orca 최신 릴리스를 조회하지 못했습니다. --orca-version 으로 지정하세요."
 fi
 if [ -n "$ORCA_VERSION" ]; then
     RPM_NAME="orca-ide-${ORCA_VERSION}.${RPM_ARCH}.rpm"
-    # 다운로드 주소(github.com) 대신 API로 확인합니다. github.com 웹이 5xx를 돌려줄 때도 동작합니다.
-    curl -fsSL --retry 3 "https://api.github.com/repos/stablyai/orca/releases/tags/v${ORCA_VERSION}" \
-        | python3 -c 'import json, sys
-sys.exit(0 if any(a.get("name") == sys.argv[1] for a in json.load(sys.stdin).get("assets", [])) else 1)' "$RPM_NAME" \
+    guide_orca_rpm_exists "$ORCA_VERSION" "$RPM_NAME" \
         || die "릴리스 자산을 찾지 못했습니다: v$ORCA_VERSION / $RPM_NAME"
     info "Orca: v$ORCA_VERSION ($RPM_ARCH RPM 확인)"
 else
@@ -343,24 +326,9 @@ if "$PASSWORD_GATE" && "$STACK_EXISTS"; then
 fi
 # 지금 입력하면 배포 직후 적용하고, 비워 두면(Enter) 최초 로그인 화면에서 암호를 정합니다.
 if "$PASSWORD_GATE" && [ -z "$WEB_PASSWORD" ] && ! "$ASSUME_YES"; then
-    if "$GATE_CONFIGURED"; then
-        echo "  접속 암호가 이미 설정되어 있습니다. 바꾸려면 새 암호를, 유지하려면 Enter를 누르세요."
-    else
-        echo "  접속 암호를 지금 정하거나, Enter로 건너뛰고 최초 로그인 화면에서 정할 수 있습니다."
-    fi
-    while true; do
-        read -r -s -p "  Orca 접속 암호 (8자 이상, 12자 이상 권장, Enter=건너뛰기): " WEB_PASSWORD; echo
-        [ -z "$WEB_PASSWORD" ] && break
-        read -r -s -p "  암호 확인: " WEB_PASSWORD_CONFIRM; echo
-        if [ "${#WEB_PASSWORD}" -lt 8 ]; then
-            echo "  [!] 8자 이상이어야 합니다."
-        elif [ "$WEB_PASSWORD" != "$WEB_PASSWORD_CONFIRM" ]; then
-            echo "  [!] 두 암호가 다릅니다."
-        else
-            break
-        fi
-    done
-    unset WEB_PASSWORD_CONFIRM
+    guide_password "$GATE_CONFIGURED"
+    WEB_PASSWORD="$GUIDE_PASSWORD"
+    unset GUIDE_PASSWORD
 fi
 
 # -------------------------------------------------------

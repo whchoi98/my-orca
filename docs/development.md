@@ -17,7 +17,7 @@ The full layout of the repository and its tests. The working rules are in the ro
 .
 ├── deploy_orca.sh            # CDK deployment script (interactive or --yes)
 ├── deploy_orca_tf.sh         # Terraform deployment script (interactive or --yes, --plan shows the plan only)
-├── deploy_guide.sh           # Menus both deployment scripts share (region, VPC, instance type); not run directly
+├── deploy_guide.sh           # Menus (region, VPC, instance type) and pre-deployment checks both deployment scripts share; not run directly
 ├── upgrade_orca.sh           # Upgrade Orca to a new version (--attach stacks; redeploys with deploy_orca.sh)
 ├── get_pairing_url.sh        # Read the pairing link (SSM Session Manager)
 ├── set_password.sh           # Set or change the access password (KeyValueStore)
@@ -92,7 +92,7 @@ The tests use fake AWS clients and commands and do not call AWS. The Terraform t
 | Pairing output | `infra-cdk/test/pairing_test.py` | The custom resource handler and the script that reads the link on the server |
 | Host install | `infra-cdk/test/host_install_test.py` | The install custom resource and the guards of the install script |
 | Upgrade script | `infra-cdk/test/upgrade_test.py` | Version comparison, refusals and the hand-off to `deploy_orca.sh` |
-| Deployment script and menus | `infra-cdk/test/deploy_test.py` | The menus, the subnet check of an existing VPC, settings kept from a deployed stack, the desktop app options and `--preview` |
+| Deployment script and menus | `infra-cdk/test/deploy_test.py` | The menus, the subnet check of an existing VPC, settings and desktop app options kept from a deployed stack, the checks before an attach deployment, the password prompt and `--preview` |
 | Terraform configuration | `infra-tf/dedicated/tests/`, `infra-tf/attach/tests/` | Security group rules, listener rules and their priorities, the gate switch, UserData, input validation, and that a version change does not reach the uninstall |
 | SSM install helper | `infra-tf/test/ssm_run_test.py` | The command sent through SSM, shell quoting of the inputs, a failed install, and that an uninstall never blocks a destroy |
 
@@ -110,7 +110,7 @@ The tests use fake AWS clients and commands and do not call AWS. The Terraform t
 .
 ├── deploy_orca.sh            # CDK 배포 스크립트 (대화형 또는 --yes)
 ├── deploy_orca_tf.sh         # Terraform 배포 스크립트 (대화형 또는 --yes, --plan은 계획만 확인)
-├── deploy_guide.sh           # 두 배포 스크립트가 함께 쓰는 메뉴(리전, VPC, 인스턴스 타입). 직접 실행하지 않음
+├── deploy_guide.sh           # 두 배포 스크립트가 함께 쓰는 메뉴(리전, VPC, 인스턴스 타입)와 배포 전 확인. 직접 실행하지 않음
 ├── upgrade_orca.sh           # Orca를 새 버전으로 업그레이드 (--attach 스택, deploy_orca.sh로 다시 배포)
 ├── get_pairing_url.sh        # 페어링 링크 조회 (SSM Session Manager)
 ├── set_password.sh           # 접속 암호 설정과 변경 (KeyValueStore)
@@ -185,6 +185,6 @@ bash infra-tf/run-tests.sh
 | 페어링 출력 | `infra-cdk/test/pairing_test.py` | 커스텀 리소스 핸들러와 서버에서 링크를 읽는 스크립트 |
 | 호스트 설치 | `infra-cdk/test/host_install_test.py` | 설치 커스텀 리소스와 설치 스크립트의 안전장치 |
 | 업그레이드 스크립트 | `infra-cdk/test/upgrade_test.py` | 버전 비교, 거부하는 경우, `deploy_orca.sh`로 넘기는 인자 |
-| 배포 스크립트와 메뉴 | `infra-cdk/test/deploy_test.py` | 메뉴, 기존 VPC의 서브넷 확인, 배포한 스택에서 이어받는 설정, 데스크톱 앱 옵션과 `--preview` |
+| 배포 스크립트와 메뉴 | `infra-cdk/test/deploy_test.py` | 메뉴, 기존 VPC의 서브넷 확인, 배포한 스택에서 이어받는 설정과 데스크톱 앱 옵션, 기존 서버에 추가하기 전의 점검, 암호 입력, `--preview` |
 | Terraform 구성 | `infra-tf/dedicated/tests/`, `infra-tf/attach/tests/` | 보안 그룹 규칙, 리스너 규칙과 우선순위, 게이트를 켜고 끄는 변수, UserData, 입력 값 검증, 버전을 바꿔도 제거가 실행되지 않는 것 |
 | SSM 설치 도우미 | `infra-tf/test/ssm_run_test.py` | SSM으로 보내는 명령, 입력 값의 셸 인용, 설치 실패, 제거가 destroy를 막지 않는 것 |

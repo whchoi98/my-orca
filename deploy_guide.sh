@@ -1,8 +1,10 @@
 #!/bin/bash
-# 배포 스크립트 둘(deploy_orca.sh, deploy_orca_tf.sh)이 함께 쓰는 대화형 안내.
+# 배포 스크립트 둘(deploy_orca.sh, deploy_orca_tf.sh)이 함께 쓰는 대화형 안내와 배포 전 확인.
 # 직접 실행하는 파일이 아니라 두 스크립트가 source로 불러 쓴다. 번호 메뉴로 리전, VPC(새로 만들기 또는 계정의 기존 VPC),
 # 인스턴스 타입을 고르게 하고, 기존 VPC는 서브넷과 SSM 엔드포인트를 배포 전에 확인한다.
-# ec2_vscode의 deploy_vscode.sh와 같은 방식이다. AWS는 읽기만 한다(describe-*).
+# 파일 끝에는 두 스크립트가 같은 내용으로 쓰는 확인(Orca 릴리스, 호스트 스택의 리소스, ALB 보안 그룹, SSM 에이전트,
+# 리스너 규칙 우선순위)과 접속 암호 입력이 있다.
+# ec2_vscode의 deploy_vscode.sh와 같은 방식이다. AWS는 읽기만 한다(describe-*, list-*).
 # 결과는 GUIDE_로 시작하는 변수에 둔다. 부르는 스크립트의 set -euo pipefail 아래에서 동작한다.
 
 GUIDE_REGIONS=(
@@ -391,4 +393,89 @@ guide_instance_type() {
         break
     done
     echo "  인스턴스 타입: $GUIDE_INSTANCE_TYPE"
+}
+
+# ---------------------------------------------------------------------------
+# 배포 전 확인과 접속 암호 입력. 두 스크립트가 같은 내용으로 쓴다.
+# 값을 출력하거나 성공 여부를 돌려주고, 멈출지와 안내 문구는 부르는 스크립트가 정한다.
+# ---------------------------------------------------------------------------
+
+# GitHub의 최신 Orca 릴리스 버전을 앞의 v 없이 출력한다.
+guide_latest_orca_version() {
+    curl -fsSL https://api.github.com/repos/stablyai/orca/releases/latest \
+        | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))'
+}
+
+# <버전>의 릴리스에 <RPM 파일 이름>이 있으면 0.
+# 다운로드 주소(github.com) 대신 API로 확인한다. github.com 웹이 5xx를 돌려줄 때도 동작한다.
+guide_orca_rpm_exists() {
+    curl -fsSL --retry 3 "https://api.github.com/repos/stablyai/orca/releases/tags/v$1" \
+        | python3 -c 'import json, sys
+sys.exit(0 if any(a.get("name") == sys.argv[1] for a in json.load(sys.stdin).get("assets", [])) else 1)' "$2"
+}
+
+# 호스트 스택에 그 종류의 리소스가 정확히 하나 있으면 물리 ID를 출력한다. 없거나 여럿이면 이유를 적고 1.
+# guide_host_resource <호스트 스택> <리전> <리소스 종류> [여럿일 때 덧붙일 안내]
+guide_host_resource() {
+    local ids
+    ids=$(aws cloudformation list-stack-resources --stack-name "$1" --region "$2" \
+        --query "StackResourceSummaries[?ResourceType=='$3'].PhysicalResourceId" --output text)
+    if [ -z "$ids" ] || [ "$ids" = None ]; then
+        echo "[ERROR] $1 스택에 $3 리소스가 없습니다." >&2
+        return 1
+    fi
+    if [ "$(wc -w <<<"$ids")" -ne 1 ]; then
+        echo "[ERROR] $1 스택에 $3 리소스가 여러 개라 고를 수 없습니다.${4:+ $4}" >&2
+        return 1
+    fi
+    echo "$ids"
+}
+
+# 보안 그룹에서 인터넷 전체(0.0.0.0/0, ::/0)에 열린 인바운드 규칙의 ID를 출력한다. 없으면 아무것도 출력하지 않는다.
+# guide_open_ingress_rules <리전> <보안 그룹 ID[,ID...]>
+guide_open_ingress_rules() {
+    local rules
+    rules=$(aws ec2 describe-security-group-rules --region "$1" --filters "Name=group-id,Values=$2" \
+        --query "SecurityGroupRules[?!IsEgress && (CidrIpv4=='0.0.0.0/0' || CidrIpv6=='::/0')].SecurityGroupRuleId" \
+        --output text) || return 1
+    [ "$rules" = None ] || printf '%s' "$rules"
+}
+
+# <리전> <인스턴스 ID>의 SSM 에이전트가 온라인이면 0.
+guide_ssm_online() {
+    [ "$(aws ssm describe-instance-information --region "$1" --filters "Key=InstanceIds,Values=$2" \
+        --query 'InstanceInformationList[0].PingStatus' --output text)" = Online ]
+}
+
+# 리스너에서 두 우선순위 가운데 이미 쓰이는 것을 출력한다. 없으면 아무것도 출력하지 않는다.
+# guide_used_priorities <리전> <리스너 ARN> <우선순위> <우선순위>
+guide_used_priorities() {
+    local used
+    used=$(aws elbv2 describe-rules --region "$1" --listener-arn "$2" \
+        --query "Rules[?Priority=='$3' || Priority=='$4'].Priority" --output text) || return 1
+    [ "$used" = None ] || printf '%s' "$used"
+}
+
+# 접속 암호를 두 번 입력받는다. <암호가 이미 설정되어 있는지 true|false>. 결과: GUIDE_PASSWORD
+# Enter만 누르면 비워 둔다(암호는 최초 로그인 화면에서 정하거나 지금 것을 유지한다).
+guide_password() {
+    local confirm
+    if "$1"; then
+        echo "  접속 암호가 이미 설정되어 있습니다. 바꾸려면 새 암호를, 유지하려면 Enter를 누르세요."
+    else
+        echo "  접속 암호를 지금 정하거나, Enter로 건너뛰고 최초 로그인 화면에서 정할 수 있습니다."
+    fi
+    while true; do
+        # IFS= 가 없으면 read가 앞뒤 공백을 잘라 내 입력한 암호와 다른 값이 저장된다.
+        IFS= read -r -s -p "  Orca 접속 암호 (8자 이상, 12자 이상 권장, Enter=건너뛰기): " GUIDE_PASSWORD; echo
+        [ -z "$GUIDE_PASSWORD" ] && break
+        IFS= read -r -s -p "  암호 확인: " confirm; echo
+        if [ "${#GUIDE_PASSWORD}" -lt 8 ]; then
+            echo "  [!] 8자 이상이어야 합니다."
+        elif [ "$GUIDE_PASSWORD" != "$confirm" ]; then
+            echo "  [!] 두 암호가 다릅니다."
+        else
+            break
+        fi
+    done
 }

@@ -145,7 +145,7 @@ The other variables, stack parameters, CDK context, outputs and the IAM role are
 .
 ├── deploy_orca.sh        # CDK deployment
 ├── deploy_orca_tf.sh     # Terraform deployment
-├── deploy_guide.sh       # Menus both deployment scripts share (not run directly)
+├── deploy_guide.sh       # Menus and pre-deployment checks both deployment scripts share (not run directly)
 ├── upgrade_orca.sh       # Upgrade Orca on a stack added to an existing server
 ├── get_pairing_url.sh    # Read the pairing link
 ├── set_password.sh       # Set or change the access password
@@ -340,7 +340,7 @@ Terraform 배포는 `get_pairing_url.sh`, `set_password.sh`, `cleanup.sh`에 `--
 .
 ├── deploy_orca.sh        # CDK 배포
 ├── deploy_orca_tf.sh     # Terraform 배포
-├── deploy_guide.sh       # 두 배포 스크립트가 함께 쓰는 메뉴 (직접 실행하지 않음)
+├── deploy_guide.sh       # 두 배포 스크립트가 함께 쓰는 메뉴와 배포 전 확인 (직접 실행하지 않음)
 ├── upgrade_orca.sh       # 기존 서버에 추가한 스택의 Orca 업그레이드
 ├── get_pairing_url.sh    # 페어링 링크 조회
 ├── set_password.sh       # 접속 암호 설정과 변경

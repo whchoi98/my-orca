@@ -30,7 +30,7 @@ Terraform으로는 `bash deploy_orca_tf.sh`(전용 서버, `infra-tf/dedicated`)
 ```
 deploy_orca.sh          CDK 배포 (대화형 또는 --yes, --attach로 기존 서버에 추가)
 deploy_orca_tf.sh       Terraform 배포 (같은 옵션 체계, --plan으로 계획만 확인)
-deploy_guide.sh         두 배포 스크립트가 함께 쓰는 대화형 안내(리전, VPC, 인스턴스 타입). 직접 실행하지 않음
+deploy_guide.sh         두 배포 스크립트가 함께 쓰는 대화형 안내(리전, VPC, 인스턴스 타입)와 배포 전 확인(릴리스, 호스트, 암호 입력). 직접 실행하지 않음
 upgrade_orca.sh         --attach 스택(CDK)의 Orca를 새 버전으로 올림 (deploy_orca.sh를 다시 실행)
 get_pairing_url.sh      페어링 링크 조회 (SSM Session Manager). 링크를 화면에 출력함
 set_password.sh         접속 암호 설정과 변경 (CloudFront KeyValueStore)
