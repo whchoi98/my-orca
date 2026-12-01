@@ -37,6 +37,9 @@ PASSWORD_GATE=true
 WEB_PASSWORD="${ORCA_WEB_PASSWORD:-}"
 PAIRING_OUTPUT=true
 ASSUME_YES=false
+ALLOW_NATIVE_CLIENTS=false
+WEB_ACL_ARN=""
+PREVIEW=false
 ATTACH_TO=""
 ROLE_NAME_SUFFIX=""   # 전용 서버 스택만 씀
 CF_PREFIX_LIST=""
@@ -57,6 +60,11 @@ usage() {
   --no-password-gate         CloudFront 접속 암호 게이트를 만들지 않음 (Orca 페어링만 사용)
   --no-pairing-output        페어링 링크를 스택 출력에 넣지 않음 (get_pairing_url.sh로만 조회)
   --stack-name <name>        스택 이름 (기본: OrcaServerStack)
+  --allow-native-clients     데스크톱 Orca 앱이 붙도록 WebSocket은 암호 게이트 쿠키 없이 통과 (화면은 암호 유지,
+                             소켓은 Orca 페어링 토큰만으로 보호되므로 --web-acl-arn과 함께 쓰기를 권장)
+  --web-acl-arn <arn>        CloudFront에 붙일 us-east-1 WAF web ACL ARN (infra-cdk: cdk deploy -c edgeWaf=true)
+  --preview                  배포하지 않고 변경 세트만 만들어 보여 준 뒤 지움. 교체되거나 삭제되는 리소스가 있으면
+                             종료 코드 3 (커스텀 리소스의 조건부 교체 표시는 알리기만 함)
   --yes                      확인 없이 진행
 EOF
 }
@@ -74,6 +82,9 @@ while [ "$#" -gt 0 ]; do
         --stack-name) STACK_NAME="$2"; STACK_NAME_SET=true; shift 2 ;;
         --attach) ATTACH_TO="$2"; shift 2 ;;
         --yes|-y) ASSUME_YES=true; shift ;;
+        --allow-native-clients) ALLOW_NATIVE_CLIENTS=true; shift ;;
+        --web-acl-arn) WEB_ACL_ARN="$2"; shift 2 ;;
+        --preview) PREVIEW=true; shift ;;
         --help|-h) usage; exit 0 ;;
         *) echo "알 수 없는 인자: $1 (--help 참고)" >&2; exit 1 ;;
     esac
@@ -384,6 +395,8 @@ if [ -n "$EXISTING_VPC_ID" ]; then
 fi
 "$SKIP_VPC_ENDPOINTS" && CDK_CONTEXT+=(-c skipVpcEndpoints=true)
 "$PASSWORD_GATE" || CDK_CONTEXT+=(-c passwordGate=false)
+"$ALLOW_NATIVE_CLIENTS" && CDK_CONTEXT+=(-c allowNativeClients=true)
+[ -n "$WEB_ACL_ARN" ] && CDK_CONTEXT+=(-c "webAclArn=$WEB_ACL_ARN")
 [ -n "$ROLE_NAME_SUFFIX" ] && CDK_CONTEXT+=(-c "roleNameSuffix=$ROLE_NAME_SUFFIX")
 # 배포할 때마다 서버에서 현재 페어링 링크를 다시 읽도록 값을 바꿔 넘깁니다.
 if "$PAIRING_OUTPUT"; then
@@ -404,6 +417,41 @@ fi
 # 인스턴스가 재시작되지만 이미 끝난 부트스트랩은 다시 실행되지 않으므로, 명시했을 때만 넘깁니다.
 # (--attach 스택은 값을 바꾸면 호스트를 재부팅 없이 그 버전으로 업그레이드합니다.)
 [ -n "$ORCA_VERSION" ] && CDK_PARAMS+=(--parameters "OrcaVersion=$ORCA_VERSION")
+
+# --preview: 변경 세트만 만들어 보여 주고 지웁니다. 교체(Replacement True/Conditional)나 삭제가 있으면 3으로 끝냅니다.
+if "$PREVIEW"; then
+    CHANGE_SET=orca-preview
+    cs() { aws cloudformation "$@" --stack-name "$STACK_NAME" --change-set-name "$CHANGE_SET" --region "$REGION"; }
+    cs delete-change-set >/dev/null 2>&1 || true
+    npx cdk deploy "$STACK_NAME" "${CDK_CONTEXT[@]}" ${CDK_PARAMS[@]+"${CDK_PARAMS[@]}"} \
+        --require-approval never --no-execute --change-set-name "$CHANGE_SET" >/dev/null
+    if ! cs describe-change-set --query Status --output text >/dev/null 2>&1; then
+        echo "[INFO] 바뀌는 리소스가 없습니다."; exit 0
+    fi
+    echo "변경 세트 ($STACK_NAME):"
+    cs describe-change-set --output table \
+        --query 'Changes[].ResourceChange.[Action,LogicalResourceId,ResourceType,Replacement]'
+    # 커스텀 리소스는 바뀔 때마다 Replacement가 Conditional로 나옵니다(바뀌는 리소스의 속성을 참조하기만
+    # 해도 목록에 들어갑니다). 이 스택들의 핸들러는 고정된 물리 ID를 돌려주므로 교체로 이어지지 않습니다.
+    # 그래서 멈추지 않고 알리기만 합니다. 커스텀 리소스가 삭제되는 경우는 아래에서 그대로 멈춥니다.
+    CUSTOM="starts_with(ResourceChange.ResourceType, 'Custom::')"
+    REPLACED=$(cs describe-change-set --output text \
+        --query "Changes[?ResourceChange.Replacement=='True' || ResourceChange.Action=='Remove' || (ResourceChange.Replacement=='Conditional' && !$CUSTOM)].ResourceChange.LogicalResourceId")
+    RERUN=$(cs describe-change-set --output text \
+        --query "Changes[?$CUSTOM && ResourceChange.Action=='Modify'].ResourceChange.LogicalResourceId")
+    cs delete-change-set >/dev/null 2>&1 || true
+    if [ -n "$RERUN" ] && [ "$RERUN" != None ]; then
+        echo "[INFO] 커스텀 리소스가 변경 대상입니다: $RERUN"
+        echo "       속성이 실제로 바뀌면 핸들러가 다시 실행됩니다 (HostInstall: 서버의 설치 스크립트, PairingInfo: 링크 재조회)."
+    fi
+    if [ -n "$REPLACED" ] && [ "$REPLACED" != None ]; then
+        echo "[STOP] 교체되거나 삭제되는 리소스가 있습니다: $REPLACED" >&2
+        echo "       처음 배포할 때의 옵션(--vpc-id, --instance-type, --vpc-name 등)과 같은지 확인하세요." >&2
+        exit 3
+    fi
+    echo "[OK] 교체되거나 삭제되는 리소스가 없습니다."
+    exit 0
+fi
 
 # cdk-outputs.json에는 페어링 링크가 들어가므로 본인만 읽을 수 있게 만듭니다.
 OUTPUTS_FILE="$SCRIPT_DIR/cdk-outputs.json"

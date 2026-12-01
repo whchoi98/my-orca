@@ -107,7 +107,7 @@ rm -f amazon-cloudwatch-agent.rpm
 # Runtime deps from the orca-ide RPM. xdotool and xclip are not in the AL2023
 # repositories; they are only used by desktop control (orca computer) and file
 # clipboard copy, so the RPM is installed with --nodeps below.
-dnf install -y gtk3 libnotify nss libXScrnSaver libXtst xdg-utils at-spi2-core libuuid alsa-lib python3-gobject xorg-x11-server-Xvfb dbus-tools
+dnf install -y gtk3 libnotify nss libXScrnSaver libXtst xdg-utils at-spi2-core libuuid alsa-lib python3-gobject xorg-x11-server-Xvfb dbus-tools libsecret mesa-libgbm
 ORCA_VERSION="${orca_version}"
 if [ "$ARCH" = "aarch64" ]; then ORCA_RPM_ARCH=aarch64; else ORCA_RPM_ARCH=x86_64; fi
 if [ "$(rpm -q --qf "%%{VERSION}" orca-ide 2>/dev/null || true)" != "$ORCA_VERSION" ]; then

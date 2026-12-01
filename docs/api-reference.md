@@ -57,7 +57,7 @@ x-orca-password: <base64(UTF-8 암호)>
   <img src="infographic/build/03-first-access_16x9_light.png" alt="첫 접속 절차: 배포, 링크 받기, 암호 설정, 로그인, 페어링, Orca 화면의 여섯 단계와 암호 게이트의 응답, 링크를 다시 받는 방법">
 </picture>
 
-CloudFront Function이 처리합니다. 아래에서 "HTML 요청"은 WebSocket 업그레이드가 아니고 메서드가 GET이며 `Accept` 헤더에 `text/html`이 든 요청입니다.
+CloudFront Function이 처리합니다. 아래에서 "HTML 요청"은 WebSocket 업그레이드가 아니고 메서드가 GET이며 `Accept` 헤더에 `text/html`이 든 요청입니다. "WebSocket 업그레이드"는 `Sec-WebSocket-Key`와 `Sec-WebSocket-Version` 헤더가 둘 다 있는 요청입니다. CloudFront Function에는 `Upgrade` 헤더가 전달되지 않아 이 두 헤더로 알아봅니다.
 
 ### 암호가 없을 때
 
@@ -79,6 +79,7 @@ CloudFront Function이 처리합니다. 아래에서 "HTML 요청"은 WebSocket 
 | `POST /__gate/login`, `x-orca-password`가 없거나 틀림 | 401 | `invalid password` |
 | `POST /__gate/login`, 암호가 맞음 | 204 | 본문 없음. `orca_gate` 쿠키 발급 |
 | `/__gate/logout`, 모든 메서드 | 302 | `location: /`. `orca_gate` 쿠키를 `Max-Age=0`으로 지움 |
+| context `allowNativeClients=true`로 배포한 스택에서, 메서드가 GET이고 경로가 `/__gate/`로 시작하지 않는 WebSocket 업그레이드 | 오리진이 정함 | 쿠키를 확인하지 않고 요청을 오리진으로 보냄. `orca_gate` 쿠키가 있으면 지움. 데스크톱 Orca 앱을 위한 경로이고 기본 배포에는 없음 |
 | 유효한 쿠키가 있는 요청 | 오리진이 정함 | 요청을 오리진으로 보냄 |
 | 유효한 쿠키가 없는 HTML 요청 | 401 | 로그인 화면. `x-frame-options: DENY` |
 | 유효한 쿠키가 없는 그 밖의 요청(자산, WebSocket 업그레이드 포함) | 401 | `Unauthorized` |

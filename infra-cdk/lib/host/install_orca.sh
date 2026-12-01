@@ -61,9 +61,10 @@ CHANGED=false
 # upgrade). xdotool and xclip are not in the AL2023 repositories; only desktop control (orca
 # computer) and file clipboard copy use them, so the RPM is installed with --nodeps.
 # dbus-tools provides /usr/bin/dbus-send, which the RPM requires from 1.4.269 on.
+# libsecret and mesa-libgbm are requirements of the 1.4.284 RPM that 1.4.269 did not have.
 log "runtime packages"
 dnf install -y -q gtk3 libnotify nss libXScrnSaver libXtst xdg-utils at-spi2-core libuuid alsa-lib \
-    python3-gobject xorg-x11-server-Xvfb dbus-tools
+    python3-gobject xorg-x11-server-Xvfb dbus-tools libsecret mesa-libgbm
 
 if [ "$(rpm -q --qf '%{VERSION}' orca-ide 2>/dev/null || true)" != "$ORCA_VERSION" ]; then
     RPM_NAME="orca-ide-${ORCA_VERSION}.${RPM_ARCH}.rpm"

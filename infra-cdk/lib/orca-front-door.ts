@@ -3,6 +3,7 @@
 //   OrcaAttachStack - an existing server and ALB, e.g. ec2_vscode's VscodeServerStack
 // Each helper adds its resources directly to the given stack with fixed construct IDs, so the
 // logical IDs in OrcaStack's template are the same as before these helpers existed.
+import * as fs from 'fs';
 import * as path from 'path';
 import * as cdk from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
@@ -62,7 +63,26 @@ export interface PasswordGate {
  * host's setup service, which checks the one-time code embedded in the pairing link and writes the
  * store (functions can only read it). `hostRole` is the role of the server that runs that service.
  */
-export function addPasswordGate(stack: cdk.Stack, hostRole: iam.IRole): PasswordGate {
+export interface PasswordGateOptions {
+  /**
+   * Let WebSocket upgrades through without the gate cookie so a desktop Orca can connect.
+   * The socket is then guarded only by Orca's pairing token; pages and assets keep the password.
+   */
+  readonly allowNativeWebSocket?: boolean;
+}
+
+export const NATIVE_WEBSOCKET_FLAG = 'const ALLOW_NATIVE_WEBSOCKET = false;';
+
+/** Gate function source with the native WebSocket switch set. */
+export function passwordGateSource(allowNativeWebSocket: boolean): string {
+  const source = fs.readFileSync(path.join(__dirname, 'functions', 'password-gate.js'), 'utf8');
+  if (!source.includes(NATIVE_WEBSOCKET_FLAG)) throw new Error('password-gate.js: native WebSocket flag not found');
+  return allowNativeWebSocket
+    ? source.replace(NATIVE_WEBSOCKET_FLAG, 'const ALLOW_NATIVE_WEBSOCKET = true;')
+    : source;
+}
+
+export function addPasswordGate(stack: cdk.Stack, hostRole: iam.IRole, options: PasswordGateOptions = {}): PasswordGate {
   const store = new cloudfront.KeyValueStore(stack, 'PasswordGateStore', {
     comment: `${stack.stackName} Orca password gate (salt, hash, cookie key)`,
   });
@@ -83,9 +103,7 @@ export function addPasswordGate(stack: cdk.Stack, hostRole: iam.IRole): Password
   const gateFunction = new cloudfront.Function(stack, 'PasswordGateFunction', {
     runtime: cloudfront.FunctionRuntime.JS_2_0,
     keyValueStore: store,
-    code: cloudfront.FunctionCode.fromFile({
-      filePath: path.join(__dirname, 'functions', 'password-gate.js'),
-    }),
+    code: cloudfront.FunctionCode.fromInline(passwordGateSource(options.allowNativeWebSocket ?? false)),
     comment: `${stack.stackName} Orca password gate (viewer request)`,
   });
   return {
@@ -95,9 +113,20 @@ export function addPasswordGate(stack: cdk.Stack, hostRole: iam.IRole): Password
   };
 }
 
+/** -c webAclArn=<CLOUDFRONT-scope WAF web ACL ARN> (lib/orca-edge-waf-stack.ts, us-east-1). */
+export function webAclArnFrom(value: unknown): string | undefined {
+  if (!value) return undefined;
+  const arn = String(value);
+  if (!/^arn:aws:wafv2:us-east-1:\d{12}:global\/webacl\//.test(arn)) {
+    throw new Error('webAclArn must be a CLOUDFRONT-scope (global) WAF web ACL ARN in us-east-1');
+  }
+  return arn;
+}
+
 /** CloudFront in front of the ALB; the origin request always carries X-Custom-Secret. */
 export function addDistribution(
   stack: cdk.Stack, albDnsName: string, originSecretValue: string, gate?: PasswordGate,
+  webAclArn?: string,
 ): cloudfront.Distribution {
   const albOrigin = new origins.HttpOrigin(albDnsName, {
     httpPort: 80,
@@ -132,6 +161,7 @@ export function addDistribution(
       },
     },
     priceClass: cloudfront.PriceClass.PRICE_CLASS_ALL,
+    ...(webAclArn ? { webAclId: webAclArn } : {}),
   });
 }
 

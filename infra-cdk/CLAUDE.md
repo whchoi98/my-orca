@@ -8,10 +8,11 @@ Orca 서버의 AWS 리소스와 서버 설치를 정의하는 CDK(TypeScript) �
 
 | 파일 | 내용 |
 |---|---|
-| `bin/app.ts` | App 진입점. context `attachTo`가 있으면 `OrcaAttachStack`, 없으면 `OrcaStack`을 만듦 |
+| `bin/app.ts` | App 진입점. context `edgeWaf=true`이면 `OrcaEdgeWafStack`만, `attachTo`가 있으면 `OrcaAttachStack`, 없으면 `OrcaStack`을 만듦 |
 | `lib/orca-stack.ts` | 전용 서버 스택(`OrcaServerStack`). VPC, 보안 그룹, ALB, EC2, SSM 엔드포인트, UserData의 부트스트랩 |
 | `lib/orca-attach-stack.ts` | 기존 서버에 추가하는 스택(`OrcaOnVscodeStack`). 호스트의 ALB 리스너 규칙, 보안 그룹 규칙, 역할 정책, 설치 커스텀 리소스 |
-| `lib/orca-front-door.ts` | 두 스택 공용. `X-Custom-Secret` 비밀값, 접속 암호 게이트, CloudFront 배포, ALB 규칙, 페어링 출력 |
+| `lib/orca-front-door.ts` | 두 스택 공용. `X-Custom-Secret` 비밀값, 접속 암호 게이트(context `allowNativeClients`로 쿠키 없는 WebSocket 허용), CloudFront 배포(context `webAclArn`으로 WAF 연결), ALB 규칙, 페어링 출력 |
+| `lib/orca-edge-waf-stack.ts` | CloudFront용 WAF web ACL 스택(`<스택 이름>-EdgeWaf`, us-east-1). AWS IP 평판 목록과 IP당 요청 수 제한. bootstrap 없이 배포됨 |
 | `lib/functions/password-gate.js` | CloudFront Function(viewer request). 로그인과 최초 설정 화면, 쿠키 검증 |
 | `lib/gate/setup_service.py` | 최초 로그인 암호 설정 서비스. 서버의 6769 포트에서 실행 |
 | `lib/gate/install.sh` | 설정 서비스를 서버에 설치. 암호가 없을 때만 1회용 설정 코드를 만듦 |

@@ -7,7 +7,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
 import {
   GATE_SETUP_PORT, ORCA_PORT,
-  addDistribution, addOrcaRoutes, addOriginSecret, addPairingInfo, addPairingOutputs, addPasswordGate,
+  addDistribution, webAclArnFrom, addOrcaRoutes, addOriginSecret, addPairingInfo, addPairingOutputs, addPasswordGate,
 } from './orca-front-door';
 
 /** Orca on its own VPC, ALB and EC2. For an existing server, see OrcaAttachStack. */
@@ -196,10 +196,15 @@ export class OrcaStack extends cdk.Stack {
 
     // Password gate (CloudFront Function + KeyValueStore), see addPasswordGate.
     // Disable: -c passwordGate=false.
-    const gate = passwordGateEnabled ? addPasswordGate(this, ec2Role) : undefined;
+    // -c allowNativeClients=true: a desktop Orca's WebSocket passes without the browser cookie
+    // (Orca's pairing token still applies). -c webAclArn=<arn>: WAF web ACL on the distribution.
+    const allowNativeClients = String(this.node.tryGetContext('allowNativeClients') ?? 'false') === 'true';
+    const gate = passwordGateEnabled
+      ? addPasswordGate(this, ec2Role, { allowNativeWebSocket: allowNativeClients })
+      : undefined;
     const gateStore = gate?.store;
     const gateAsset = gate?.setupAsset;
-    this.distribution = addDistribution(this, this.alb.loadBalancerDnsName, originSecret.value, gate);
+    this.distribution = addDistribution(this, this.alb.loadBalancerDnsName, originSecret.value, gate, webAclArnFrom(this.node.tryGetContext('webAclArn')));
 
     const pairingAddress = `wss://${this.distribution.distributionDomainName}`;
 
@@ -340,7 +345,7 @@ export class OrcaStack extends cdk.Stack {
       '# Runtime deps from the orca-ide RPM. xdotool and xclip are not in the AL2023',
       '# repositories; they are only used by desktop control (orca computer) and file',
       '# clipboard copy, so the RPM is installed with --nodeps below.',
-      'dnf install -y gtk3 libnotify nss libXScrnSaver libXtst xdg-utils at-spi2-core libuuid alsa-lib python3-gobject xorg-x11-server-Xvfb dbus-tools',
+      'dnf install -y gtk3 libnotify nss libXScrnSaver libXtst xdg-utils at-spi2-core libuuid alsa-lib python3-gobject xorg-x11-server-Xvfb dbus-tools libsecret mesa-libgbm',
       `ORCA_VERSION="${orcaVersion.valueAsString}"`,
       'if [ "$ARCH" = "aarch64" ]; then ORCA_RPM_ARCH=aarch64; else ORCA_RPM_ARCH=x86_64; fi',
       'if [ "$(rpm -q --qf "%{VERSION}" orca-ide 2>/dev/null || true)" != "$ORCA_VERSION" ]; then',

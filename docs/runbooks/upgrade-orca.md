@@ -19,7 +19,7 @@ The figure shows the five steps of this runbook, what one upgrade does inside, a
 </picture>
 This runbook upgrades Orca on a stack made with `deploy_orca.sh --attach` (default name OrcaOnVscodeStack). The upgrade changes the stack parameter `OrcaVersion`. The custom resource `Custom::OrcaHostInstall` then runs `infra-cdk/lib/host/install_orca.sh` on the server through SSM Run Command, replaces the RPM and restarts `orca-serve` only. The server is not rebooted, no system update runs and other services are not restarted.
 
-The Orca data under `~/.config/orca` and the access password are not touched by the install script. On 2026-11-22 the upgrade from 1.4.253 to 1.4.269 was done this way. Whether an already paired browser reconnects afterwards was not checked that day.
+The Orca data under `~/.config/orca` and the access password are not touched by the install script. On 2026-11-22 the upgrade from 1.4.253 to 1.4.269 was done this way. Whether an already paired browser reconnects afterwards was not checked that day. On 2026-12-01 the upgrade from 1.4.269 to 1.4.284 was done with `deploy_orca.sh` directly, because that stack is deployed with `--allow-native-clients` and `--web-acl-arn` (see step 4). The reconnection of a paired browser was not checked that day either.
 
 The dedicated stack (OrcaServerStack) is not covered. Its `OrcaVersion` is used only by UserData, and `docs/usage.md` describes the manual steps.
 
@@ -69,16 +69,16 @@ diff <(rpm -qp --requires "$RPM" | sort -u) <(rpm -q --requires orca-ide | sort 
 mkdir x && (cd x && rpm2cpio "../$RPM" | cpio -idm --quiet)
 x/opt/Orca/resources/bin/orca-ide serve --help
 for s in 'Web client URL' 'Pairing URL' 'Orca server ready'; do
-  printf '%s: %s\n' "$s" "$(grep -a -c -F -- "$s" x/opt/Orca/resources/app.asar)"
+  printf '%s: %s\n' "$s" "$(grep -r -a -l -F -- "$s" x/opt/Orca/resources/app.asar x/opt/Orca/resources/app.asar.unpacked | wc -l)"
 done
 ```
 
 Check five things.
 
 - The sha256 of the download equals the digest of the release asset.
-- Every requirement that `diff` shows as new is provided on the server. For 1.4.269 the new requirement was `/usr/bin/dbus-send`, so `dbus-tools` was added to the package lists in `infra-cdk/lib/host/install_orca.sh` and `infra-cdk/lib/orca-stack.ts`. `sudo dnf install --assumeno <package>` shows what dnf would change without installing.
+- Every requirement that `diff` shows as new is provided on the server. For 1.4.269 the new requirement was `/usr/bin/dbus-send`, so `dbus-tools` was added to the package lists in `infra-cdk/lib/host/install_orca.sh` and `infra-cdk/lib/orca-stack.ts`. For 1.4.284 the new requirements were `libsecret` and `(mesa-libgbm or libgbm1)`, so `libsecret` and `mesa-libgbm` were added to the same lists and to `infra-tf/dedicated/user_data.sh.tftpl`. `sudo dnf install --assumeno <package>` shows what dnf would change without installing.
 - `serve --help` still lists `--port`, `--bind` and `--pairing-address`, the options the unit file uses.
-- `Web client URL` and `Pairing URL` are still in app.asar. `infra-cdk/lib/pairing/read_pairing.sh` and `get_pairing_url.sh` read these lines from journald. `Orca server ready` is the line an operator looks for.
+- `Web client URL` and `Pairing URL` are still in the package (the loop prints the number of files that hold each string, which must be 1 or more). The server code that prints them was in `app.asar` in 1.4.269 and is under `app.asar.unpacked` in 1.4.284, so the loop searches both. `infra-cdk/lib/pairing/read_pairing.sh` and `get_pairing_url.sh` read these lines from journald. `Orca server ready` is the line an operator looks for.
 - The release notes between the installed version and the new one say nothing that breaks `orca serve`, pairing or the Linux package. The notes of 1.4.254 announced that public source addresses are refused by default, that pairing codes are single-use and that `orca pair` exists.
 
 The extracted package takes about 700 MB. Remove the scratch directory when the check is done.
@@ -92,7 +92,7 @@ bash deploy_orca.sh --attach <host stack> --orca-version <current version> --yes
 
 - Reason: when an upgrade fails, CloudFormation rolls back by running the install again with the previous properties. The reasoning is that this rollback runs with the previous Lambda code, so a fix in the install script protects an upgrade only when it was deployed before that upgrade. This reasoning was not tested.
 - Pass `--orca-version` with the current version so that the version cannot move in this step. `cdk diff` was seen to build its change set with the template default instead of the running value.
-- What happens on the server: `ScriptSha256` changes, so the install runs again with the same version. It skips the RPM step, leaves `orca-serve` running unless its unit or environment file changed, and restarts `orca-gate-setup`. On 2026-11-22 this deployment took about two minutes and `orca-serve` was not restarted.
+- What happens on the server: `ScriptSha256` changes, so the install runs again with the same version. It skips the RPM step, leaves `orca-serve` running unless its unit or environment file changed, and restarts `orca-gate-setup`. On 2026-11-22 this deployment took about two minutes and `orca-serve` was not restarted. On 2026-12-01 the install step took 24 seconds, dnf installed `libsecret`, `orca-gate-setup` restarted and `orca-serve` was not restarted (the deployment as a whole took about seven minutes because it also changed the CloudFront distribution).
 
 ### 4. Upgrade
 The output of a deployment prints the pairing link, the pairing code and, before a password is set, the setup code. Pipe it through a mask when the session keeps a transcript.
@@ -104,8 +104,8 @@ bash upgrade_orca.sh --version <new version> --yes 2>&1 | sed -u -E "$MASK"
 ```
 
 - `upgrade_orca.sh` refuses a lower version and then runs `deploy_orca.sh --attach <host stack> --orca-version <new version> --yes`, which checks that the release has the RPM for the server's architecture before it deploys.
-- `upgrade_orca.sh` passes neither `--no-pairing-output` nor `--no-password-gate`. For a stack deployed with one of them, run `deploy_orca.sh` directly with the same option and `--orca-version <new version>`, or the option is switched back on.
-- On 2026-11-22 the upgrade took about 75 seconds and `orca-serve` restarted once.
+- `upgrade_orca.sh` passes none of `--no-pairing-output`, `--no-password-gate`, `--allow-native-clients` and `--web-acl-arn`. For a stack deployed with one of them, run `deploy_orca.sh` directly with the same options and `--orca-version <new version>`, or the stack goes back to the default of that option (the pairing output and the gate come back, the desktop app is locked out, the WAF web ACL is detached).
+- On 2026-11-22 the upgrade took about 75 seconds and `orca-serve` restarted once. On 2026-12-01 (1.4.269 to 1.4.284) it took about 100 seconds, 61 of them in CloudFormation, and `orca-serve` restarted once.
 
 ## Verification
 - [ ] `rpm -q orca-ide` on the server shows the new version
@@ -196,7 +196,7 @@ Run the server-side commands of the Verification chapter. In place of the stack 
 - The pairing link, the pairing code and the setup code are credentials. A deployment also writes them to `cdk-outputs.json`. Do not read that file into a session.
 - From Orca 1.4.254 each start of `orca-serve` prints a new pairing link and retires the unused one from the previous start (`orca-ide serve --help` of 1.4.269). After an upgrade the stack outputs hold the new link.
 - The mask in step 4 was tested on made-up lines. Its last rule hides a 32-character token that follows a colon and a space, which is the shape of the setup code line on the last screen.
-- Last verified: 2026-11-22
+- Last verified: 2026-12-01
 
 ---
 
@@ -214,7 +214,7 @@ Run the server-side commands of the Verification chapter. In place of the stack 
 </picture>
 이 런북은 `deploy_orca.sh --attach`로 만든 스택(기본 이름 OrcaOnVscodeStack)의 Orca를 업그레이드합니다. 업그레이드는 스택 파라미터 `OrcaVersion`을 바꿉니다. 그러면 커스텀 리소스 `Custom::OrcaHostInstall`이 SSM Run Command로 서버에서 `infra-cdk/lib/host/install_orca.sh`를 실행해 RPM을 바꾸고 `orca-serve`만 재시작합니다. 서버를 재부팅하지 않고 시스템 업데이트를 실행하지 않으며 다른 서비스를 재시작하지 않습니다.
 
-설치 스크립트는 `~/.config/orca` 아래의 Orca 데이터와 접속 암호를 건드리지 않습니다. 2026-11-22에 1.4.253에서 1.4.269로 이 방법으로 올렸습니다. 이미 페어링한 브라우저가 그 뒤에 다시 연결되는지는 그날 확인하지 않았습니다.
+설치 스크립트는 `~/.config/orca` 아래의 Orca 데이터와 접속 암호를 건드리지 않습니다. 2026-11-22에 1.4.253에서 1.4.269로 이 방법으로 올렸습니다. 이미 페어링한 브라우저가 그 뒤에 다시 연결되는지는 그날 확인하지 않았습니다. 2026-12-01에는 1.4.269에서 1.4.284로 올렸고 `deploy_orca.sh`를 직접 실행했습니다. 그 스택을 `--allow-native-clients`와 `--web-acl-arn`으로 배포했기 때문입니다(4단계 참고). 페어링한 브라우저의 재연결은 그날도 확인하지 않았습니다.
 
 전용 서버 스택(OrcaServerStack)은 다루지 않습니다. 그 스택의 `OrcaVersion`은 UserData에서만 쓰이고 수동 절차는 `docs/usage.md`에 있습니다.
 
@@ -264,16 +264,16 @@ diff <(rpm -qp --requires "$RPM" | sort -u) <(rpm -q --requires orca-ide | sort 
 mkdir x && (cd x && rpm2cpio "../$RPM" | cpio -idm --quiet)
 x/opt/Orca/resources/bin/orca-ide serve --help
 for s in 'Web client URL' 'Pairing URL' 'Orca server ready'; do
-  printf '%s: %s\n' "$s" "$(grep -a -c -F -- "$s" x/opt/Orca/resources/app.asar)"
+  printf '%s: %s\n' "$s" "$(grep -r -a -l -F -- "$s" x/opt/Orca/resources/app.asar x/opt/Orca/resources/app.asar.unpacked | wc -l)"
 done
 ```
 
 다섯 가지를 확인합니다.
 
 - 내려받은 파일의 sha256이 릴리스 자산의 값과 같습니다.
-- `diff`가 새로 보여 주는 요구 사항이 서버에 모두 있습니다. 1.4.269에서는 `/usr/bin/dbus-send`가 새로 생겨서 `infra-cdk/lib/host/install_orca.sh`와 `infra-cdk/lib/orca-stack.ts`의 패키지 목록에 `dbus-tools`를 추가했습니다. `sudo dnf install --assumeno <패키지>`는 설치하지 않고 dnf가 무엇을 바꿀지 보여 줍니다.
+- `diff`가 새로 보여 주는 요구 사항이 서버에 모두 있습니다. 1.4.269에서는 `/usr/bin/dbus-send`가 새로 생겨서 `infra-cdk/lib/host/install_orca.sh`와 `infra-cdk/lib/orca-stack.ts`의 패키지 목록에 `dbus-tools`를 추가했습니다. 1.4.284에서는 `libsecret`과 `(mesa-libgbm or libgbm1)`이 새로 생겨서 같은 목록과 `infra-tf/dedicated/user_data.sh.tftpl`에 `libsecret`과 `mesa-libgbm`을 추가했습니다. `sudo dnf install --assumeno <패키지>`는 설치하지 않고 dnf가 무엇을 바꿀지 보여 줍니다.
 - `serve --help`에 유닛 파일이 쓰는 옵션 `--port`, `--bind`, `--pairing-address`가 그대로 있습니다.
-- `Web client URL`과 `Pairing URL`이 app.asar에 그대로 있습니다. `infra-cdk/lib/pairing/read_pairing.sh`와 `get_pairing_url.sh`가 journald에서 이 줄을 읽습니다. `Orca server ready`는 운영자가 찾는 줄입니다.
+- `Web client URL`과 `Pairing URL`이 패키지에 그대로 있습니다(반복문은 문구가 든 파일 수를 출력하고 1 이상이어야 합니다). 이 줄을 출력하는 서버 코드가 1.4.269에서는 `app.asar`에, 1.4.284에서는 `app.asar.unpacked` 아래에 있어서 두 곳을 모두 찾습니다. `infra-cdk/lib/pairing/read_pairing.sh`와 `get_pairing_url.sh`가 journald에서 이 줄을 읽습니다. `Orca server ready`는 운영자가 찾는 줄입니다.
 - 설치된 버전과 새 버전 사이의 릴리스 노트에 `orca serve`, 페어링, Linux 패키지를 깨는 변경이 없습니다. 1.4.254의 노트는 공인 주소에서 온 연결을 기본으로 거부한다는 것, 페어링 코드가 1회용이라는 것, `orca pair`가 생겼다는 것을 알렸습니다.
 
 풀어 놓은 패키지는 약 700 MB입니다. 점검이 끝나면 임시 디렉터리를 지웁니다.
@@ -287,7 +287,7 @@ bash deploy_orca.sh --attach <호스트 스택> --orca-version <현재 버전> -
 
 - 이유: 업그레이드가 실패하면 CloudFormation은 이전 속성으로 설치를 다시 실행해 롤백합니다. 이 롤백이 이전 Lambda 코드로 실행된다고 판단했고 그렇다면 설치 스크립트의 수정은 그 업그레이드보다 먼저 배포되어 있어야 업그레이드를 보호합니다. 이 판단은 시험하지 않았습니다.
 - 이 단계에서 버전이 바뀌지 않도록 `--orca-version`에 현재 버전을 넘깁니다. `cdk diff`가 실행 중인 값이 아닌 템플릿 기본값으로 변경 세트를 만드는 것을 확인했습니다.
-- 서버에서 일어나는 일: `ScriptSha256`이 바뀌어 같은 버전으로 설치가 다시 실행됩니다. RPM 단계를 건너뛰고 유닛이나 환경 파일이 바뀌지 않았으면 `orca-serve`를 그대로 두며 `orca-gate-setup`은 재시작합니다. 2026-11-22에 이 배포는 약 2분이 걸렸고 `orca-serve`는 재시작되지 않았습니다.
+- 서버에서 일어나는 일: `ScriptSha256`이 바뀌어 같은 버전으로 설치가 다시 실행됩니다. RPM 단계를 건너뛰고 유닛이나 환경 파일이 바뀌지 않았으면 `orca-serve`를 그대로 두며 `orca-gate-setup`은 재시작합니다. 2026-11-22에 이 배포는 약 2분이 걸렸고 `orca-serve`는 재시작되지 않았습니다. 2026-12-01에는 설치 단계가 24초 걸렸고 dnf가 `libsecret`을 설치했으며 `orca-gate-setup`이 재시작되고 `orca-serve`는 재시작되지 않았습니다(CloudFront 배포도 함께 바꿔서 배포 전체는 약 7분이 걸렸습니다).
 
 ### 4. 업그레이드
 배포 출력에는 페어링 링크, 페어링 코드, 그리고 암호를 정하기 전이면 설정 코드가 나옵니다. 기록이 남는 세션에서는 값을 가리는 필터에 통과시킵니다.
@@ -299,8 +299,8 @@ bash upgrade_orca.sh --version <새 버전> --yes 2>&1 | sed -u -E "$MASK"
 ```
 
 - `upgrade_orca.sh`는 낮은 버전을 거부한 뒤 `deploy_orca.sh --attach <호스트 스택> --orca-version <새 버전> --yes`를 실행하고 이 스크립트가 배포 전에 릴리스에 서버 아키텍처용 RPM이 있는지 확인합니다.
-- `upgrade_orca.sh`는 `--no-pairing-output`과 `--no-password-gate`를 넘기지 않습니다. 둘 중 하나로 배포한 스택은 `deploy_orca.sh`를 같은 옵션과 `--orca-version <새 버전>`으로 직접 실행합니다. 그러지 않으면 그 기능이 다시 켜집니다.
-- 2026-11-22에 업그레이드는 약 75초가 걸렸고 `orca-serve`는 한 번 재시작했습니다.
+- `upgrade_orca.sh`는 `--no-pairing-output`, `--no-password-gate`, `--allow-native-clients`, `--web-acl-arn`을 넘기지 않습니다. 이 가운데 하나로 배포한 스택은 `deploy_orca.sh`를 같은 옵션과 `--orca-version <새 버전>`으로 직접 실행합니다. 그러지 않으면 스택이 그 옵션의 기본값으로 돌아갑니다(페어링 출력과 게이트가 다시 켜지고, 데스크톱 앱이 막히고, WAF web ACL 연결이 풀립니다).
+- 2026-11-22에 업그레이드는 약 75초가 걸렸고 `orca-serve`는 한 번 재시작했습니다. 2026-12-01(1.4.269에서 1.4.284)에는 약 100초가 걸렸고 그 가운데 61초가 CloudFormation이었으며 `orca-serve`는 한 번 재시작했습니다.
 
 ## 검증
 - [ ] 서버의 `rpm -q orca-ide`가 새 버전을 보여 줍니다
@@ -391,4 +391,4 @@ bash deploy_orca_tf.sh --attach <호스트 스택> --orca-version <새 버전>
 - 페어링 링크, 페어링 코드, 설정 코드는 자격 증명입니다. 배포는 이 값을 `cdk-outputs.json`에도 씁니다. 이 파일을 세션에서 읽지 않습니다.
 - Orca 1.4.254부터 `orca-serve`는 시작할 때마다 새 페어링 링크를 출력하고 이전 시작 때의 미사용 링크를 폐기합니다(1.4.269의 `orca-ide serve --help`). 업그레이드 뒤의 스택 출력에는 새 링크가 들어 있습니다.
 - 4단계의 필터는 지어낸 줄로 시험했습니다. 마지막 규칙은 쌍점과 공백 뒤의 32자 토큰을 가리며 이것이 마지막 화면의 설정 코드 줄 모양입니다.
-- 최종 검증일: 2026-11-22
+- 최종 검증일: 2026-12-01

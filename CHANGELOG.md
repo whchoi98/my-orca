@@ -31,11 +31,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add four figures to the README, the architecture document and the upgrade runbook: access path and protection layers, the two deployment modes, the first access procedure and the upgrade procedure
 - Add the `install-orca` skill for Claude Code, which checks the tools and the account, asks for the deployment choices, shows what will be created and deploys after approval
 - Add a detailed architecture figure to the README and the architecture document: twenty components on one map with the access path, the password gate, the deployment path and the outbound path
+- Add `--allow-native-clients` to `deploy_orca.sh`, which lets the WebSocket of the desktop Orca app through the password gate without the cookie while the pages and the assets keep the password (CDK stacks only)
+- Add an optional AWS WAF web ACL stack for CloudFront in us-east-1 (IP reputation list and a request limit per IP address) and `--web-acl-arn` to attach it to the distribution
+- Add `--preview` to `deploy_orca.sh`, which shows the change set of a deployment and stops before deploying
 
 ### Changed
 
 - Change the default Orca version of both stacks to 1.4.269
 - Install `dbus-tools` with the runtime dependencies, because the Orca RPM requires `/usr/bin/dbus-send` from 1.4.269
+- Install `libsecret` and `mesa-libgbm` with the runtime dependencies, because the Orca 1.4.284 RPM requires them
+- Recognize a WebSocket upgrade in the gate function by the `Sec-WebSocket-Key` and `Sec-WebSocket-Version` headers, because a CloudFront Function does not receive the `Upgrade` header
 - Update aws-cdk-lib to 2.278.0 and aws-cdk to 2.1149.0
 - Keep the VPC and the instance type of a deployed dedicated server stack when `deploy_orca.sh` runs again, and stop when another VPC is given
 - Skip the SSM VPC endpoints without `--skip-vpc-endpoints` when the existing VPC already has them
@@ -46,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix the rollback of a failed upgrade on an existing server by installing the RPM with `--oldpackage`, so that the previous version can be installed again
 - Fix `scripts/setup.sh` so that it no longer gives `deploy_guide.sh` the execute permission, which made a fresh clone show a change in the working tree
+- Fix the pre-check of the upgrade runbook so that it also searches `app.asar.unpacked` for the log strings, which Orca 1.4.284 no longer keeps in `app.asar`
 
 ---
 
@@ -75,11 +81,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README, 아키텍처 문서, 업그레이드 런북에 그림 네 개(접속 경로와 보호 계층, 두 가지 배포 방식, 첫 접속 절차, 업그레이드 절차) 추가
 - 도구와 계정을 확인하고 배포 선택을 받은 뒤 만들 리소스를 보여 주고 승인을 받아 배포하는 Claude Code용 `install-orca` 스킬 추가
 - README와 아키텍처 문서에 상세 아키텍처 그림 추가. 구성 요소 스무 개를 한 장에 놓고 접속 경로, 암호 게이트, 배포 경로, 밖으로 나가는 경로를 표시
+- 데스크톱 Orca 앱의 WebSocket이 쿠키 없이 암호 게이트를 지나게 하는 `deploy_orca.sh`의 `--allow-native-clients` 추가. 화면과 자산은 암호를 그대로 요구(CDK 스택만)
+- us-east-1에 CloudFront용 AWS WAF web ACL 스택(IP 평판 목록, IP 주소당 요청 수 제한)을 만드는 선택 기능과 이를 배포에 연결하는 `--web-acl-arn` 추가
+- 배포의 변경 세트를 보여 주고 배포 전에 멈추는 `deploy_orca.sh`의 `--preview` 추가
 
 ### Changed
 
 - 두 스택의 기본 Orca 버전을 1.4.269로 변경
 - Orca RPM이 1.4.269부터 `/usr/bin/dbus-send`를 요구해 실행 의존 패키지에 `dbus-tools` 설치 추가로 변경
+- Orca 1.4.284의 RPM이 요구해 실행 의존 패키지에 `libsecret`과 `mesa-libgbm` 설치 추가로 변경
+- CloudFront Function에 `Upgrade` 헤더가 전달되지 않아 게이트 함수가 WebSocket 업그레이드를 `Sec-WebSocket-Key`와 `Sec-WebSocket-Version` 헤더로 알아보도록 변경
 - aws-cdk-lib을 2.278.0으로, aws-cdk를 2.1149.0으로 변경
 - `deploy_orca.sh`를 다시 실행할 때 이미 배포한 전용 서버 스택의 VPC와 인스턴스 타입을 유지하고 다른 VPC를 주면 멈추도록 변경
 - 기존 VPC에 SSM VPC 엔드포인트가 이미 있으면 `--skip-vpc-endpoints` 없이도 생성을 생략하도록 변경
@@ -90,3 +101,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - RPM을 `--oldpackage`로 설치해 이전 버전을 다시 설치할 수 있게 하여 기존 서버에서 실패한 업그레이드의 롤백 수정
 - `scripts/setup.sh`가 `deploy_guide.sh`에 실행 권한을 줘서 저장소를 받은 직후의 작업 트리가 변경으로 잡히던 문제 수정
+- Orca 1.4.284가 로그 문구를 `app.asar`에 두지 않아 업그레이드 런북의 사전 점검이 `app.asar.unpacked`도 찾도록 수정

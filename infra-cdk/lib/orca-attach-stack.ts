@@ -12,7 +12,7 @@ import * as cr from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
 import {
   GATE_SETUP_PORT, ORCA_PORT,
-  addDistribution, addOrcaRoutes, addOriginSecret, addPairingInfo, addPairingOutputs, addPasswordGate,
+  addDistribution, webAclArnFrom, addOrcaRoutes, addOriginSecret, addPairingInfo, addPairingOutputs, addPasswordGate,
   ssmReadStatement, ssmSendCommandStatement,
 } from './orca-front-door';
 
@@ -84,8 +84,13 @@ export class OrcaAttachStack extends cdk.Stack {
     // Front door: Orca's own header secret, password gate and CloudFront
     // -------------------------------------------------------
     const originSecret = addOriginSecret(this);
-    const gate = passwordGateEnabled ? addPasswordGate(this, hostRole) : undefined;
-    const distribution = addDistribution(this, host.albDnsName, originSecret.value, gate);
+    // -c allowNativeClients=true: a desktop Orca's WebSocket passes without the browser cookie
+    // (Orca's pairing token still applies). -c webAclArn=<arn>: WAF web ACL on the distribution.
+    const allowNativeClients = String(this.node.tryGetContext('allowNativeClients') ?? 'false') === 'true';
+    const gate = passwordGateEnabled
+      ? addPasswordGate(this, hostRole, { allowNativeWebSocket: allowNativeClients })
+      : undefined;
+    const distribution = addDistribution(this, host.albDnsName, originSecret.value, gate, webAclArnFrom(this.node.tryGetContext('webAclArn')));
     const pairingAddress = `wss://${distribution.distributionDomainName}`;
 
     addOrcaRoutes(this, {

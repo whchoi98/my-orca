@@ -8,8 +8,11 @@ import assert from 'node:assert/strict'
 const source = readFileSync(new URL('../lib/functions/password-gate.js', import.meta.url), 'utf8')
 assert.ok(Buffer.byteLength(source) <= 10240, `function is ${Buffer.byteLength(source)} bytes (> 10 KB)`)
 
-function loadGate(store) {
-  const body = source.replace("import cf from 'cloudfront';", '')
+function loadGate(store, allowNative = false) {
+  const flag = 'const ALLOW_NATIVE_WEBSOCKET = false;'
+  assert.ok(source.includes(flag), 'native WebSocket flag missing')
+  const src = allowNative ? source.replace(flag, 'const ALLOW_NATIVE_WEBSOCKET = true;') : source
+  const body = src.replace("import cf from 'cloudfront';", '')
   const factory = new Function('cf', 'require', `${body}\nreturn handler;`)
   const cf = { kvs: () => ({ get: async (k) => { if (!(k in store)) throw new Error('KeyNotFound'); return store[k] } }) }
   return factory(cf, createRequire(import.meta.url))
@@ -36,7 +39,7 @@ r = await gate({ request: req({ method: 'POST', uri: '/__gate/setup', headers: {
 assert.equal(r.statusCode, 409); assert.equal(r.uri, undefined)
 
 // 2. Unauthenticated WebSocket upgrade and asset requests get a bare 401, never the origin.
-r = await gate({ request: req({ uri: '/', headers: { upgrade: h('websocket'), accept: h('text/html') } }) })
+r = await gate({ request: req({ uri: '/', headers: { 'sec-websocket-key': h('k'), 'sec-websocket-version': h('13'), accept: h('text/html') } }) })
 assert.equal(r.statusCode, 401); assert.equal(r.body, 'Unauthorized')
 r = await gate({ request: req({ uri: '/assets/web.js', headers: { accept: h('*/*') } }) })
 assert.equal(r.statusCode, 401)
@@ -56,7 +59,7 @@ const issued = r.cookies.orca_gate
 assert.match(issued.attributes, /HttpOnly/); assert.match(issued.attributes, /Secure/); assert.match(issued.attributes, /Max-Age=604800/)
 
 // 5. The cookie admits HTML, assets and the WebSocket upgrade, and is stripped before the origin.
-for (const over of [{ headers: { accept: h('text/html') } }, { uri: '/assets/web.js' }, { headers: { upgrade: h('websocket') } }]) {
+for (const over of [{ headers: { accept: h('text/html') } }, { uri: '/assets/web.js' }, { headers: { 'sec-websocket-key': h('k'), 'sec-websocket-version': h('13') } }]) {
   const passed = await gate({ request: req({ ...over, cookies: { orca_gate: { value: issued.value }, other: { value: 'x' } } }) })
   assert.ok(passed.uri, 'request forwarded to origin'); assert.equal(passed.cookies.orca_gate, undefined); assert.equal(passed.cookies.other.value, 'x')
 }
@@ -91,7 +94,7 @@ for (const unset of [{}, { 'auth-salt': '', 'auth-hash': '', 'auth-signkey': '' 
   const forwarded = await setupGate({ request: req({ method: 'POST', uri: '/__gate/setup', cookies: { orca_gate: { value: issued.value } } }) })
   assert.equal(forwarded.uri, '/__gate/setup', 'setup POST forwarded to origin')
   r = await setupGate({ request: req({ uri: '/__gate/setup' }) }); assert.equal(r.statusCode, 405)
-  for (const over of [{ headers: { upgrade: h('websocket') } }, { uri: '/assets/web.js' },
+  for (const over of [{ headers: { 'sec-websocket-key': h('k'), 'sec-websocket-version': h('13') } }, { uri: '/assets/web.js' },
     { method: 'POST', uri: '/__gate/login', headers: { 'x-orca-password': h(password) } },
     { headers: { accept: h('text/html') }, cookies: { orca_gate: { value: issued.value } } }]) {
     r = await setupGate({ request: req(over) })
@@ -104,5 +107,27 @@ for (const unset of [{}, { 'auth-salt': '', 'auth-hash': '', 'auth-signkey': '' 
 const emptyHashGate = loadGate({ ...store, 'auth-hash': createHash('sha256').update(`${salt}:`).digest('hex') })
 r = await emptyHashGate({ request: req({ method: 'POST', uri: '/__gate/login' }) })
 assert.equal(r.statusCode, 401, 'missing password header is refused')
+
+// Native clients (-c allowNativeClients=true): a cookieless WebSocket upgrade reaches the origin,
+// but pages, assets, a plain GET with only an Upgrade header and /__gate/* stay gated.
+{
+  const native = loadGate(store, true)
+  const ws = { 'sec-websocket-key': h('dGhlIHNhbXBsZSBub25jZQ=='), 'sec-websocket-version': h('13') }
+  let n = await native({ request: req({ headers: ws, cookies: { orca_gate: h('forged.x') } }) })
+  assert.equal(n.uri, '/'); assert.equal(n.cookies.orca_gate, undefined)
+  n = await native({ request: req({ headers: { 'sec-websocket-key': h('x') } }) })
+  assert.equal(n.statusCode, 401)
+  n = await native({ request: req({ method: 'POST', headers: ws }) })
+  assert.equal(n.statusCode, 401)
+  n = await native({ request: req({ uri: '/__gate/login', headers: ws }) })
+  assert.equal(n.statusCode, 405)
+  n = await native({ request: req({ headers: { accept: h('text/html') } }) })
+  assert.equal(n.statusCode, 401); assert.match(n.body, /접속 암호를 입력하세요/)
+  n = await native({ request: req({ uri: '/assets/app.js' }) })
+  assert.equal(n.statusCode, 401)
+  // Default build keeps the socket gated.
+  n = await gate({ request: req({ headers: ws }) })
+  assert.equal(n.statusCode, 401)
+}
 
 console.log(`password-gate: all checks passed (${Buffer.byteLength(source)} bytes)`)

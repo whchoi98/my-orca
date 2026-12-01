@@ -33,6 +33,7 @@ The full layout of the repository and its tests. The working rules are in the ro
 │   ├── lib/orca-stack.ts     #   Dedicated server stack (VPC, SG, ALB, CloudFront, Secret, EC2, SSM)
 │   ├── lib/orca-attach-stack.ts        # Stack added to an existing server (uses the host ALB and EC2)
 │   ├── lib/orca-front-door.ts          # Shared by both stacks: header secret, password gate, CloudFront, ALB rules, pairing outputs
+│   ├── lib/orca-edge-waf-stack.ts      # Optional WAF web ACL for CloudFront (its own stack in us-east-1)
 │   ├── lib/host/install_orca.sh        # Install orca-serve on an existing server (SSM Run Command, safe to re-run)
 │   ├── lib/host/uninstall_orca.sh      #   Remove it when the stack is deleted (keeps ~/.config/orca)
 │   ├── lib/host/handler.py             #   Custom resource Lambda for install and uninstall
@@ -125,6 +126,7 @@ The tests use fake AWS clients and commands and do not call AWS. The Terraform t
 │   ├── lib/orca-stack.ts     #   전용 서버 스택 (VPC, SG, ALB, CloudFront, Secret, EC2, SSM)
 │   ├── lib/orca-attach-stack.ts        # 기존 서버에 추가하는 스택 (호스트의 ALB와 EC2를 사용)
 │   ├── lib/orca-front-door.ts          # 두 스택 공용: 헤더 비밀값, 암호 게이트, CloudFront, ALB 규칙, 페어링 출력
+│   ├── lib/orca-edge-waf-stack.ts      # 선택 사항인 CloudFront용 WAF web ACL (us-east-1의 별도 스택)
 │   ├── lib/host/install_orca.sh        # 기존 서버에 orca-serve 설치 (SSM Run Command, 다시 실행해도 안전)
 │   ├── lib/host/uninstall_orca.sh      #   스택 삭제 때 제거 (~/.config/orca는 유지)
 │   ├── lib/host/handler.py             #   설치와 제거를 맡는 커스텀 리소스 Lambda

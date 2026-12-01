@@ -54,6 +54,22 @@ A long link can lose the part after `#` while it is copied or clicked, which is 
 - **Output values are ASCII English.** CloudFormation turns non-ASCII text in custom resource attributes into `?`, and `deploy_orca.sh` explains the values on screen in Korean.
 - **Security**: The outputs are plain text. Anyone with `cloudformation:DescribeStacks` can see the link and, before a password is set, the setup code. The same values remain in the SSM Run Command history and in `cdk-outputs.json` (saved with mode 600). Lambda logs keep only the status. If several people share the account, turn it off with `bash deploy_orca.sh --no-pairing-output` (CDK context `pairingOutput=false`) and use only `get_pairing_url.sh`.
 
+### Pair the Desktop App
+
+The desktop Orca app connects only to a stack deployed with `--allow-native-clients` (see [Connect the Desktop Orca App](deployment.md#connect-the-desktop-orca-app---allow-native-clients)). Without the option the gate answers the WebSocket of the app with 401.
+
+```bash
+bash get_pairing_url.sh --restart
+```
+
+1. Run the command in a terminal of your own, not in a session that keeps a transcript. `--restart` restarts `orca-serve`, which prints a new link and retires the unused link of the previous start. Open Orca web connections drop for a moment.
+2. Copy the pairing code (`orca://pair?code=...`) from item `[2]` of the output. The full `https://` link of item `[1]` is for a browser.
+3. In the app open the remote server settings and add a server (Settings, Remote Orca Servers, Add Server; the path is from the text that the upstream `orca pair` command prints), then paste the code.
+
+- On such a stack the pairing code alone is access to the server. Do not paste it into a chat, a document or a ticket.
+- To revoke the token of a client, see pairing management under [Operations](#operations).
+- Checked on 2026-12-01: the WebSocket handshake through CloudFront answers 101 without the cookie. Pairing from the desktop app itself was not checked in this project.
+
 ## Access Password
 
 The table shows when the access password applies and how to change it.
@@ -131,6 +147,7 @@ The options `--region` (default: `AWS_REGION` or ap-northeast-2) and `--stack-na
 - **What it does not do**:
   - `upgrade_orca.sh` does not go back to a lower version and stops before deploying. A lower version is installed only in the automatic rollback of a failed upgrade.
   - When you use `deploy_orca.sh` directly and leave out `--orca-version`, an existing stack keeps its earlier value and is not upgraded.
+  - `upgrade_orca.sh` cannot pass `--allow-native-clients` and `--web-acl-arn`. Upgrade a stack deployed with them by running `deploy_orca.sh` with the same options and `--orca-version <version>`, or the desktop app is locked out again.
 - **Do not use the manual installation below on the server of this stack.**
   - A manual installation changes only the server; the `OrcaVersion` of the stack stays at the old value.
   - If `infra-cdk/lib/host/*.sh` is then changed and deployed, the install resource runs again with the old version of the stack and the server goes back to that version.
@@ -152,7 +169,7 @@ curl -fL -o /tmp/orca-ide.rpm "https://github.com/stablyai/orca/releases/downloa
 sudo rpm -Uvh --nodeps /tmp/orca-ide.rpm && sudo systemctl restart orca-serve
 ```
 
-The stack value stays at the old version. When the instance is replaced (for example by an AMI change), UserData installs that old version. From v1.4.269 the RPM also requires `/usr/bin/dbus-send`, so on a server created before that run `sudo dnf install -y dbus-tools` first.
+The stack value stays at the old version. When the instance is replaced (for example by an AMI change), UserData installs that old version. From v1.4.269 the RPM also requires `/usr/bin/dbus-send`, so on a server created before that run `sudo dnf install -y dbus-tools` first. The 1.4.284 RPM also requires `libsecret` and `mesa-libgbm`, so run `sudo dnf install -y libsecret mesa-libgbm` on a server created before they were added to UserData.
 
 ### Terraform Deployment
 
@@ -226,6 +243,22 @@ bash get_pairing_url.sh --region ap-northeast-2
 - **설치가 실패하거나 40분 안에 끝나지 않으면** 스택을 실패시키지 않습니다. 대신 출력에 `unavailable (<이유>) - run: bash get_pairing_url.sh --restart`를 넣습니다. 디버깅할 인스턴스가 롤백으로 지워지지 않게 하기 위해서입니다.
 - **출력 값은 ASCII 영문입니다.** CloudFormation이 커스텀 리소스 속성의 한글을 `?`로 바꾸기 때문이며 `deploy_orca.sh`가 화면에는 한국어로 풀어 보여 줍니다.
 - **보안**: 출력은 평문입니다. `cloudformation:DescribeStacks` 권한이 있는 사람은 링크를 볼 수 있고 암호를 정하기 전이라면 설정 코드도 볼 수 있습니다. 같은 값이 SSM Run Command 기록과 `cdk-outputs.json`(권한 600으로 저장)에도 남습니다. Lambda 로그에는 상태만 남깁니다. 계정을 여러 사람이 쓰면 `bash deploy_orca.sh --no-pairing-output`(CDK context `pairingOutput=false`)으로 비활성화하고 `get_pairing_url.sh`만 씁니다.
+
+### 데스크톱 앱 페어링
+
+데스크톱 Orca 앱은 `--allow-native-clients`로 배포한 스택에만 붙습니다([데스크톱 Orca 앱 연결](deployment.md#데스크톱-orca-앱-연결---allow-native-clients) 참고). 이 옵션이 없으면 게이트가 앱의 WebSocket에 401로 답합니다.
+
+```bash
+bash get_pairing_url.sh --restart
+```
+
+1. 기록이 남는 세션이 아닌 자기 터미널에서 실행합니다. `--restart`는 `orca-serve`를 재시작하고, 서버는 새 링크를 출력하면서 이전 시작 때의 미사용 링크를 폐기합니다. 열려 있던 Orca 웹 연결은 잠깐 끊깁니다.
+2. 출력의 `[2]` 항목에서 페어링 코드(`orca://pair?code=...`)를 복사합니다. `[1]` 항목의 전체 `https://` 링크는 브라우저용입니다.
+3. 앱의 원격 서버 설정에서 서버를 추가하고(Settings, Remote Orca Servers, Add Server. upstream의 `orca pair` 명령이 출력하는 안내 문구에 있는 경로입니다) 코드를 붙여 넣습니다.
+
+- 이런 스택에서는 페어링 코드만으로 서버에 접근할 수 있습니다. 대화, 문서, 티켓에 붙이지 않습니다.
+- 클라이언트의 토큰을 회수하는 방법은 [운영](#운영)의 페어링 관리에 있습니다.
+- 2026-12-01에 확인한 것은 CloudFront를 거친 WebSocket 핸드셰이크가 쿠키 없이 101로 답한다는 것입니다. 데스크톱 앱으로 실제 페어링하는 것은 이 프로젝트에서 확인하지 않았습니다.
 
 ## 접속 암호
 
@@ -304,6 +337,7 @@ bash upgrade_orca.sh --version 1.4.260   # 지정한 버전으로 (버전은 예
 - **하지 않는 것**:
   - `upgrade_orca.sh`는 낮은 버전으로 되돌리지 않고 배포 전에 멈춥니다. 낮은 버전 설치는 실패한 업그레이드의 자동 롤백에서만 일어납니다.
   - `deploy_orca.sh`를 직접 쓸 때 `--orca-version`을 빼면 기존 스택은 이전 값을 유지하므로 업그레이드되지 않습니다.
+  - `upgrade_orca.sh`는 `--allow-native-clients`와 `--web-acl-arn`을 넘기지 못합니다. 이 옵션으로 배포한 스택은 `deploy_orca.sh`에 같은 옵션과 `--orca-version <버전>`을 붙여 올립니다. 그러지 않으면 데스크톱 앱이 다시 막힙니다.
 - **이 스택의 서버에서는 아래 수동 설치를 쓰지 않습니다.**
   - 수동으로 설치하면 서버만 새 버전이 되고 스택의 `OrcaVersion`은 예전 값으로 남습니다.
   - 그 뒤 `infra-cdk/lib/host/*.sh`를 수정해 배포하면 설치 리소스가 스택의 예전 버전으로 다시 실행되어 서버가 그 예전 버전으로 되돌아갑니다.
@@ -325,7 +359,7 @@ curl -fL -o /tmp/orca-ide.rpm "https://github.com/stablyai/orca/releases/downloa
 sudo rpm -Uvh --nodeps /tmp/orca-ide.rpm && sudo systemctl restart orca-serve
 ```
 
-스택 값은 예전 버전으로 남습니다. 인스턴스가 교체되면(AMI 변경 등) UserData가 그 예전 버전을 설치합니다. v1.4.269부터 RPM이 `/usr/bin/dbus-send`도 요구하므로 그 전에 만든 서버에서는 먼저 `sudo dnf install -y dbus-tools`를 실행합니다.
+스택 값은 예전 버전으로 남습니다. 인스턴스가 교체되면(AMI 변경 등) UserData가 그 예전 버전을 설치합니다. v1.4.269부터 RPM이 `/usr/bin/dbus-send`도 요구하므로 그 전에 만든 서버에서는 먼저 `sudo dnf install -y dbus-tools`를 실행합니다. 1.4.284의 RPM은 `libsecret`과 `mesa-libgbm`도 요구하므로 이 둘을 UserData에 넣기 전에 만든 서버에서는 `sudo dnf install -y libsecret mesa-libgbm`을 실행합니다.
 
 ### Terraform 배포
 

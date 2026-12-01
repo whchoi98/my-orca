@@ -171,6 +171,7 @@ The figure compares what the two stacks create and how each one installs, upgrad
 ### Deployment Region
 - The default Region is ap-northeast-2. `deploy_orca.sh --region`, `deploy_orca_tf.sh --region` or the `AWS_REGION` environment variable changes it.
 - The CloudFront distribution, the function and the KeyValueStore are global resources created by the same stack.
+- The optional WAF web ACL is created in us-east-1 by a stack of its own (`<stack name>-EdgeWaf`), because a web ACL for CloudFront must live there.
 
 ### Modules / Resources
 | Module | Resources | Description |
@@ -178,6 +179,7 @@ The figure compares what the two stacks create and how each one installs, upgrad
 | `infra-cdk/lib/orca-stack.ts` (OrcaStack, default name OrcaServerStack) | VPC with two public and two private subnets and one NAT gateway (or an existing VPC), two security groups, three SSM interface endpoints, an IAM role, an internet-facing ALB with a listener on port 80, one EC2 instance with a 100 GB encrypted gp3 volume | Dedicated mode. The instance installs everything from a setup script that `orca-bootstrap.service` re-runs on every boot until it finishes |
 | `infra-cdk/lib/orca-attach-stack.ts` (OrcaAttachStack, default name OrcaOnVscodeStack) | Two security group ingress rules on the host instance security group (6768 and 6769 from the ALB security group), one IAM policy on the host role, `Custom::OrcaHostInstall` with its two Lambda functions and log group | Attach mode. Everything is added beside the host stack and removed with this stack |
 | `infra-cdk/lib/orca-front-door.ts` (both stacks) | Secrets Manager secret, CloudFront KeyValueStore, CloudFront Function, CloudFront distribution, two target groups, two listener rules, S3 asset of `infra-cdk/lib/gate`, `Custom::OrcaPairingInfo` with its two Lambda functions and log group | Same construct IDs in both stacks |
+| `infra-cdk/lib/orca-edge-waf-stack.ts` (OrcaEdgeWafStack, named `<stack name>-EdgeWaf`) | One WAF web ACL of scope CLOUDFRONT with two rules: the AWS managed IP reputation list and a request limit per IP address | Optional, in us-east-1. Attached to the distribution of an Orca stack through context `webAclArn` |
 
 ### Custom Resources
 | Resource | Handler | What it does |
@@ -196,6 +198,8 @@ The figure compares what the two stacks create and how each one installs, upgrad
 | `hostUser`, `gateSetupRulePriority`, `orcaRulePriority` | Context | ec2-user, 5, 10 | Attach stack |
 | `useExistingVpc`, `vpcId`, `vpcCidr`, `skipVpcEndpoints`, `roleNameSuffix` | Context | new VPC 10.253.0.0/16 | Dedicated stack |
 | `passwordGate`, `pairingOutput`, `pairingRefresh`, `stackName` | Context | gate on, pairing output on | Both stacks |
+| `allowNativeClients`, `webAclArn` | Context | off, none | Both stacks. The first lets a WebSocket request through the gate without the cookie (desktop Orca app), the second attaches a WAF web ACL to the distribution |
+| `edgeWaf`, `wafRateLimit` | Context | off, 2000 | WAF stack. `edgeWaf=true` makes the app synthesize only that stack |
 
 ### Terraform Configuration
 | Module | Resources | Description |
@@ -410,6 +414,7 @@ flowchart LR
 ### 배포 리전
 - 기본 리전은 ap-northeast-2입니다. `deploy_orca.sh --region`, `deploy_orca_tf.sh --region`, 환경 변수 `AWS_REGION`으로 바꿉니다.
 - CloudFront 배포, 함수, KeyValueStore는 같은 스택이 만드는 글로벌 리소스입니다.
+- 선택 사항인 WAF web ACL은 us-east-1의 별도 스택(`<스택 이름>-EdgeWaf`)이 만듭니다. CloudFront용 web ACL은 그 리전에 있어야 하기 때문입니다.
 
 ### 모듈과 리소스
 | 모듈 | 리소스 | 설명 |
@@ -417,6 +422,7 @@ flowchart LR
 | `infra-cdk/lib/orca-stack.ts` (OrcaStack, 기본 이름 OrcaServerStack) | 퍼블릭 서브넷 2개와 프라이빗 서브넷 2개, NAT 게이트웨이 1개를 가진 VPC(또는 기존 VPC), 보안 그룹 2개, SSM 인터페이스 엔드포인트 3개, IAM 역할, 80 포트 리스너를 가진 인터넷 연결 ALB, 암호화한 100 GB gp3 볼륨의 EC2 인스턴스 1대 | 전용 서버 방식. 인스턴스는 설치 스크립트로 모든 것을 설치하고 `orca-bootstrap.service`가 끝날 때까지 부팅마다 스크립트를 다시 실행 |
 | `infra-cdk/lib/orca-attach-stack.ts` (OrcaAttachStack, 기본 이름 OrcaOnVscodeStack) | 호스트 인스턴스 보안 그룹의 인바운드 규칙 2개(ALB 보안 그룹에서 6768과 6769), 호스트 역할의 IAM 정책 1개, `Custom::OrcaHostInstall`과 그 Lambda 함수 2개, 로그 그룹 | 기존 서버에 추가하는 방식. 모두 호스트 스택 옆에 추가되고 이 스택과 함께 삭제됨 |
 | `infra-cdk/lib/orca-front-door.ts` (두 스택 공용) | Secrets Manager 비밀값, CloudFront KeyValueStore, CloudFront Function, CloudFront 배포, 대상 그룹 2개, 리스너 규칙 2개, `infra-cdk/lib/gate`의 S3 자산, `Custom::OrcaPairingInfo`와 그 Lambda 함수 2개, 로그 그룹 | 두 스택에서 construct ID가 같음 |
+| `infra-cdk/lib/orca-edge-waf-stack.ts` (OrcaEdgeWafStack, 이름은 `<스택 이름>-EdgeWaf`) | CLOUDFRONT 범위의 WAF web ACL 1개와 규칙 2개(AWS 관리형 IP 평판 목록, IP 주소당 요청 수 제한) | 선택 사항이고 us-east-1에 만듦. context `webAclArn`으로 Orca 스택의 배포에 연결 |
 
 ### 커스텀 리소스
 | 리소스 | 핸들러 | 하는 일 |
@@ -435,6 +441,8 @@ flowchart LR
 | `hostUser`, `gateSetupRulePriority`, `orcaRulePriority` | context | ec2-user, 5, 10 | 추가 스택 |
 | `useExistingVpc`, `vpcId`, `vpcCidr`, `skipVpcEndpoints`, `roleNameSuffix` | context | 새 VPC 10.253.0.0/16 | 전용 서버 스택 |
 | `passwordGate`, `pairingOutput`, `pairingRefresh`, `stackName` | context | 게이트 켬, 페어링 출력 켬 | 두 스택 |
+| `allowNativeClients`, `webAclArn` | context | 끔, 없음 | 두 스택. 앞의 것은 쿠키 없는 WebSocket 요청을 게이트에서 통과시키고(데스크톱 Orca 앱) 뒤의 것은 배포에 WAF web ACL을 연결 |
+| `edgeWaf`, `wafRateLimit` | context | 끔, 2000 | WAF 스택. `edgeWaf=true`면 앱이 이 스택만 합성 |
 
 ### Terraform 구성
 | 모듈 | 리소스 | 설명 |

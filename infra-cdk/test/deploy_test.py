@@ -38,6 +38,15 @@ case "$1 $2" in
         elif [[ "$all" == *"OutputKey=='PairingCode'"* ]]; then echo "unavailable"
         else echo "None"
         fi ;;
+    "cloudformation delete-change-set") ;;
+    "cloudformation describe-change-set")
+        # No change set unless the test says there are changes (cdk makes none for an empty diff).
+        [ -n "${FAKE_CHANGES:-}" ] || exit 254
+        if [[ "$all" == *"--query Status"* ]]; then echo CREATE_COMPLETE
+        elif [[ "$all" == *"--output table"* ]]; then echo "| ${FAKE_CHANGES} |"
+        elif [[ "$all" == *"Action=='Remove'"* ]]; then echo "${FAKE_REPLACED:-None}"
+        else echo "${FAKE_RERUN:-None}"
+        fi ;;
     "cloudformation list-stack-resources")
         if [[ "$all" == *"AWS::EC2::VPCEndpoint"* ]]; then printf '%b' "${FAKE_OWNED:-}"
         elif [[ "$all" == *"AWS::EC2::Instance"* ]]; then echo "i-0123456789abcdef0"
@@ -386,6 +395,54 @@ class DeployScriptTest(unittest.TestCase):
         self.assertNotIn("[VPC]", r.stdout)
         self.assertNotIn("[인스턴스 타입]", r.stdout)
         self.assertTrue(self.asked_aws("--region ap-northeast-3"))
+
+    # ---------------- desktop app options and the preview ----------------
+    def test_native_client_options_reach_cdk_only_when_given(self):
+        r = self.run_script("--attach", "Host", "--yes")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cdk = self.cdk_deploy()
+        self.assertNotIn("allowNativeClients", cdk)
+        self.assertNotIn("webAclArn", cdk)
+        (self.tmp / "npx-calls").unlink()
+        arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/test-acl/0123"
+        r = self.run_script("--attach", "Host", "--yes", "--allow-native-clients", "--web-acl-arn", arn)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cdk = self.cdk_deploy()
+        self.assertIn("-c allowNativeClients=true ", cdk)
+        self.assertIn(f"-c webAclArn={arn} ", cdk)
+
+    def test_preview_shows_the_change_set_and_deploys_nothing(self):
+        # Custom resources are reported as conditionally replaced whenever they change: named, not a stop.
+        r = self.run_script("--attach", "Host", "--yes", "--preview", FAKE_STACK="1",
+                            FAKE_CHANGES="Modify PairingInfo", FAKE_RERUN="HostInstall\tPairingInfo")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cdk = self.cdk_deploy()
+        self.assertIn("--no-execute --change-set-name orca-preview", cdk)
+        self.assertNotIn("--outputs-file", cdk)
+        self.assertIn("| Modify PairingInfo |", r.stdout)
+        self.assertRegex(r.stdout, r"\[INFO\] .*HostInstall\tPairingInfo")
+        self.assertIn("[OK]", r.stdout)
+        self.assertFalse((self.tmp / "cdk-outputs.json").exists())
+        self.assertTrue(self.asked_aws("cloudformation delete-change-set"))
+        # The stop rule leaves custom resources out of the conditional case and keeps removals in.
+        stop = next(c for c in self.lines("aws-calls") if "describe-change-set" in c and "Action=='Remove'" in c)
+        self.assertIn("ResourceChange.Replacement=='True'", stop)
+        self.assertIn("ResourceChange.Replacement=='Conditional' && !starts_with(ResourceChange.ResourceType, 'Custom::')", stop)
+
+    def test_preview_stops_when_a_resource_would_be_replaced_or_removed(self):
+        r = self.run_script("--attach", "Host", "--yes", "--preview", FAKE_STACK="1",
+                            FAKE_CHANGES="Modify Listener", FAKE_REPLACED="Listener80")
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("[STOP]", r.stderr)
+        self.assertIn("Listener80", r.stderr)
+        self.assertNotIn("[OK]", r.stdout)
+        self.assertTrue(self.asked_aws("cloudformation delete-change-set"))
+
+    def test_preview_without_changes_says_so(self):
+        r = self.run_script("--attach", "Host", "--yes", "--preview", FAKE_STACK="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("바뀌는 리소스가 없습니다", r.stdout)
+        self.assertNotIn("[OK]", r.stdout)
 
     # ---------------- the guide and the stack agree ----------------
     def test_guide_lists_exactly_the_types_the_stack_takes(self):

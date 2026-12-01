@@ -48,6 +48,7 @@ There are two deployment modes, and each one deploys with AWS CDK or with Terraf
 - **Two deployment tools** — AWS CDK and Terraform create the same structure from the same edge function and server scripts.
 - **Guided install in Claude Code** — The `install-orca` skill checks the tools and the account, asks for the choices and deploys after approval.
 - **Password gate at the edge** — A CloudFront Function with a KeyValueStore checks the access password in front of the UI, the static assets and the WebSocket.
+- **Desktop Orca app (optional)** — `--allow-native-clients` lets the WebSocket of the desktop app through the gate without the cookie, and `--web-acl-arn` attaches an AWS WAF web ACL to CloudFront. See [docs/deployment.md](docs/deployment.md#connect-the-desktop-orca-app---allow-native-clients).
 - **Password setup at first login** — When no password is given at deploy time, the first page sets it with a one-time setup code.
 - **Origin that accepts only CloudFront** — The ALB is protected by the CloudFront prefix list and a random `X-Custom-Secret` header, and the EC2 instance sits in a private subnet.
 - **Pairing link in the stack outputs** — The CDK deployment reads the link on the server and puts it in the stack outputs, and `--no-pairing-output` keeps it out. The Terraform deployment never puts the link in its outputs.
@@ -242,6 +243,7 @@ This project does not include a LICENSE file. No license has been chosen.
 - **두 가지 배포 도구** — AWS CDK와 Terraform이 같은 엣지 함수와 서버 스크립트로 같은 구조를 만듭니다.
 - **Claude Code에서 안내받는 설치** — `install-orca` 스킬이 도구와 계정을 확인하고 선택을 물은 뒤 승인을 받아 배포합니다.
 - **엣지의 접속 암호 게이트** — CloudFront Function과 KeyValueStore가 UI, 정적 자산, WebSocket 앞에서 접속 암호를 확인합니다.
+- **데스크톱 Orca 앱 연결(선택)** — `--allow-native-clients`를 주면 데스크톱 앱의 WebSocket이 쿠키 없이 게이트를 지나고 `--web-acl-arn`이 CloudFront에 AWS WAF web ACL을 연결합니다. [docs/deployment.md](docs/deployment.md#데스크톱-orca-앱-연결---allow-native-clients)에 있습니다.
 - **최초 로그인 암호 설정** — 배포 때 암호를 정하지 않으면 첫 화면에서 1회용 설정 코드로 암호를 정합니다.
 - **CloudFront만 받는 오리진** — ALB는 CloudFront prefix list와 랜덤 `X-Custom-Secret` 헤더로 보호하고 EC2는 Private Subnet에 둡니다.
 - **스택 출력의 페어링 링크** — CDK 배포는 서버에서 링크를 읽어 스택 출력에 넣고 `--no-pairing-output`을 주면 뺍니다. Terraform 배포는 링크를 출력에 넣지 않습니다.

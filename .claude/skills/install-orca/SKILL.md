@@ -89,6 +89,8 @@ bash deploy_orca.sh --region <리전> <옵션> --yes 2>&1 | sed -u -E \
 
 `<옵션>` 자리에는 선택에 따라 `--instance-type <타입>`, `--vpc-id <vpc-id>`, `--attach <호스트 스택>`, `--no-pairing-output`을 넣습니다.
 
+데스크톱 Orca 앱 연결(`--allow-native-clients`, `--web-acl-arn`)은 처음 설치에 넣지 않습니다. 사용자가 원하면 설치를 마친 뒤 `docs/deployment.md`의 "데스크톱 Orca 앱 연결" 순서로 따로 배포합니다. CDK 스택에서만 됩니다.
+
 Terraform 배포의 출력에는 링크가 없어 필터가 필요 없습니다.
 
 ```bash

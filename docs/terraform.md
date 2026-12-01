@@ -61,6 +61,7 @@ terraform -chdir=infra-tf/attach apply
 | AMI, UserData and tags of an existing dedicated instance | The AMI is pinned in `cdk.context.json`, and a changed `OrcaVersion` restarts the instance | Changes are not applied (`ignore_changes`). This protects the volume and leaves tags that account automation adds to the instance alone. Rebuild with `terraform apply -replace=aws_instance.orca` |
 | Options on a later run | The VPC and the instance type of a dedicated stack are kept. `--no-password-gate` and `--no-pairing-output` must be given again | Saved inputs are kept |
 | Upgrade | `upgrade_orca.sh` | `deploy_orca_tf.sh --attach <host stack> --orca-version <version>` |
+| Desktop Orca app and WAF | `--allow-native-clients`, `--web-acl-arn` and the WAF stack (see [Connect the Desktop Orca App](deployment.md#connect-the-desktop-orca-app---allow-native-clients)) | Not available yet |
 
 ## What Was Checked
 
@@ -160,6 +161,7 @@ terraform -chdir=infra-tf/attach apply
 | 이미 만든 전용 서버의 AMI, UserData, 태그 | AMI는 `cdk.context.json`에 고정하고 `OrcaVersion`을 바꾸면 인스턴스가 재시작됨 | 변경을 반영하지 않음(`ignore_changes`). 볼륨을 지키고 계정의 자동화가 인스턴스에 붙인 태그를 그대로 두기 위한 것. 다시 만들려면 `terraform apply -replace=aws_instance.orca` |
 | 다시 실행할 때의 옵션 | 전용 서버 스택의 VPC와 인스턴스 타입은 유지. `--no-password-gate`와 `--no-pairing-output`은 다시 줘야 함 | 저장된 입력 값을 유지 |
 | 업그레이드 | `upgrade_orca.sh` | `deploy_orca_tf.sh --attach <호스트 스택> --orca-version <버전>` |
+| 데스크톱 Orca 앱과 WAF | `--allow-native-clients`, `--web-acl-arn`, WAF 스택([데스크톱 Orca 앱 연결](deployment.md#데스크톱-orca-앱-연결---allow-native-clients) 참고) | 아직 없음 |
 
 ## 확인한 범위
 

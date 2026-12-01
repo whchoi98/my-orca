@@ -17,7 +17,7 @@ Terraform으로는 `bash deploy_orca_tf.sh`(전용 서버, `infra-tf/dedicated`)
 
 - **IaC** (`infra-cdk/`): AWS CDK(TypeScript). aws-cdk-lib 2.278.0, aws-cdk 2.1149.0, TypeScript 5.7, ts-node로 실행합니다. Node.js 20 이상이 필요합니다
 - **IaC** (`infra-tf/`): Terraform. Terraform 1.14.7에서 확인했고 AWS provider 6.73.0, random 3.9.1, archive 2.8.1을 `.terraform.lock.hcl`에 고정했습니다. 엣지 함수와 서버 스크립트는 `infra-cdk/lib/`의 파일을 그대로 씁니다
-- **엣지**: CloudFront Function(JavaScript runtime 2.0)과 CloudFront KeyValueStore. 코드는 `infra-cdk/lib/functions/password-gate.js`입니다
+- **엣지**: CloudFront Function(JavaScript runtime 2.0)과 CloudFront KeyValueStore. 코드는 `infra-cdk/lib/functions/password-gate.js`입니다. 선택 사항으로 CloudFront용 AWS WAF web ACL을 us-east-1의 별도 스택(`infra-cdk/lib/orca-edge-waf-stack.ts`)으로 만듭니다
 - **Lambda**: Python 3.13 커스텀 리소스 핸들러 둘(`infra-cdk/lib/host/handler.py`, `infra-cdk/lib/pairing/handler.py`)과 CDK Provider 프레임워크
 - **서버**: Amazon Linux 2023, `orca-ide` RPM, systemd 유닛 `orca-serve`와 `orca-gate-setup`. 설치 스크립트는 Bash, 최초 로그인 설정 서비스는 Python 표준 라이브러리만 씁니다
 - **운영 스크립트**: Bash, AWS CLI v2, curl, python3, session-manager-plugin
@@ -103,6 +103,11 @@ bash deploy_orca.sh --attach <호스트 스택> --yes 2>&1 | sed -u -E \
   's#(pairing=)[^ ]*#\1<masked>#g; s#(orca://pair)[^ ]*#\1<masked>#g; s#(GateSetupCode = ).*#\1<masked>#; s#(설정 코드  : ).*#\1<masked>#'
 bash upgrade_orca.sh --version <버전> --yes     # 같은 필터를 거침
 
+# 데스크톱 Orca 앱 연결 (CDK 스택만). WAF 스택을 us-east-1에 먼저 만들고 출력 WebAclArn을 넘김
+(cd infra-cdk && npx cdk deploy <스택>-EdgeWaf -c edgeWaf=true -c stackName=<스택> --require-approval never)
+bash deploy_orca.sh --attach <호스트 스택> --allow-native-clients --web-acl-arn <WebAclArn> --preview --yes   # 변경 세트만 보여 줌
+bash deploy_orca.sh --attach <호스트 스택> --allow-native-clients --web-acl-arn <WebAclArn> --yes             # 승인을 받은 뒤, 같은 필터를 거침
+
 # Terraform 배포. 계획만 보려면 --plan (아무것도 만들지 않음). 출력에 링크가 없어 필터가 필요 없음
 bash deploy_orca_tf.sh --attach <호스트 스택> --plan
 bash deploy_orca_tf.sh --attach <호스트 스택> --yes                          # 승인을 받은 뒤
@@ -121,7 +126,9 @@ bash cleanup.sh --tf attach
 알아 둘 점:
 
 - `npx cdk diff`는 `OrcaVersion`을 스택의 지금 값이 아니라 템플릿의 기본값으로 계산해 보여 줍니다(2026-11-22 확인). 버전이 움직이면 안 되는 배포에는 `--orca-version <지금 버전>`을 명시합니다. 옵션을 빼면 이전 값을 유지하도록 만들어져 있지만 그 경로는 기본값과 지금 값이 다른 상태에서 확인한 적이 없습니다
-- `deploy_orca.sh`는 `--no-pairing-output`과 `--no-password-gate`를 이전 배포에서 이어받지 않습니다. 이 옵션으로 만든 스택은 다시 배포할 때마다 같은 옵션을 줍니다. `upgrade_orca.sh`는 두 옵션을 넘기지 못합니다
+- `deploy_orca.sh`는 `--no-pairing-output`, `--no-password-gate`, `--allow-native-clients`, `--web-acl-arn`을 이전 배포에서 이어받지 않습니다. 이 옵션으로 만든 스택은 다시 배포할 때마다 같은 옵션을 줍니다. `upgrade_orca.sh`는 이 옵션들을 넘기지 못하므로 그런 스택은 `deploy_orca.sh`에 같은 옵션과 `--orca-version <버전>`을 붙여 업그레이드합니다
+- `--allow-native-clients`는 쿠키 없는 WebSocket을 게이트에서 통과시킵니다(데스크톱 Orca 앱용). 그 스택에서는 페어링 코드만으로 서버에 붙을 수 있습니다. 2026-12-01에 `--attach` 스택에 배포해 CloudFront를 거친 WebSocket이 101, 화면과 자산이 401인 것을 확인했습니다. 데스크톱 앱으로 하는 실제 페어링과 전용 서버 스택의 배포는 확인하지 않았습니다. Terraform 코드에는 이 옵션과 WAF가 아직 없습니다
+- `deploy_orca.sh --preview`는 변경 세트를 만들어 보여 주고 지웁니다. 교체나 삭제가 있으면 `[STOP]`과 종료 코드 3으로 끝나고, 커스텀 리소스(`HostInstall`, `PairingInfo`)의 조건부 교체 표시는 알리기만 합니다
 - 전용 서버를 `--yes` 없이 배포하면 번호 메뉴로 리전, VPC(새로 만들기 또는 계정의 기존 VPC 목록), 인스턴스 타입을 고릅니다(`deploy_guide.sh`). 옵션으로 준 값은 묻지 않습니다. 기존 VPC는 서브넷을 CDK의 `Vpc.fromLookup`과 같은 기준으로 나눠 보여 주고, 퍼블릭 서브넷이 가용 영역 둘 이상에 있고 프라이빗 서브넷이 하나 이상 있어야 받습니다. 그 VPC에 SSM 엔드포인트가 이미 있으면 새로 만들지 않습니다
 - 이미 배포한 전용 서버 스택은 VPC와 인스턴스 타입을 지금 값으로 이어받습니다. 다른 VPC를 주면 멈춥니다(VPC가 바뀌면 ALB와 EC2를 모두 새로 만들게 됩니다)
 - `deploy_orca_tf.sh`는 입력 값을 구성 디렉터리의 `orca.auto.tfvars.json`에 저장하고 다시 실행할 때 주지 않은 옵션은 저장된 값을 유지합니다(`--no-password-gate` 포함). `upgrade_orca.sh`는 CDK 스택만 다룹니다

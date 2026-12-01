@@ -38,6 +38,8 @@ CDK context for `--attach`: `attachTo`, `hostInstanceId`, `hostVpcId`, `hostList
 
 CDK context for the dedicated server: `useExistingVpc=true` with `vpcId=<id>` (existing VPC), `vpcCidr` (CIDR of the new VPC), `skipVpcEndpoints=true`, `passwordGate=false` (no password gate, `deploy_orca.sh --no-password-gate`), `pairingOutput=false` (keeps the pairing link out of the outputs, `--no-pairing-output`), `pairingRefresh` (when the value changes, the link is read again during the deployment), `roleNameSuffix`, `stackName`.
 
+CDK context for the desktop Orca app, on both stacks: `allowNativeClients=true` (the gate lets a WebSocket request through without the cookie, `deploy_orca.sh --allow-native-clients`) and `webAclArn=<arn>` (attaches a CLOUDFRONT-scope WAF web ACL in us-east-1 to the distribution, `--web-acl-arn`). Both are off by default and `deploy_orca.sh` does not carry them over from an earlier deployment. `edgeWaf=true` makes the app synthesize only the WAF stack `<stackName>-EdgeWaf` in us-east-1, and `wafRateLimit` sets its limit of requests per IP address per five minutes (default 2000). `deploy_orca.sh --preview` shows the change set of a deployment without running it.
+
 ## Outputs
 
 The table lists the outputs of the CDK stacks. The Terraform outputs are under [Terraform Options and Variables](terraform.md#options-and-variables).
@@ -57,6 +59,7 @@ The table lists the outputs of the CDK stacks. The Terraform outputs are under [
 | PasswordGateStoreArn | ARN of the password gate KeyValueStore (used by `set_password.sh`) |
 | PasswordGateSetupBundle | S3 URL of the setup service bundle that the server downloads |
 | EC2RoleName / SSMAccess / Architecture | For reference |
+| WebAclArn | (WAF stack `<stack name>-EdgeWaf` only) ARN of the web ACL to pass to `deploy_orca.sh --web-acl-arn` |
 
 ## EC2 IAM Role
 
@@ -78,7 +81,7 @@ The password gate adds the paths below in front of Orca. The details are in [doc
 | `/__gate/logout` | any | CloudFront Function | 302 to `/` and the cookie is cleared (when a password is set) |
 | `/__gate/setup` | POST | Setup service on the server (port 6769), only while no password is set | 204 when the password is stored, 401 for a wrong setup code, 400 for an invalid password, 409 when the setup is already done, 423 after 20 wrong codes, 502 when the KeyValueStore cannot be read or written. Once a password exists, the CloudFront Function answers 409 |
 | `/__gate/health` | GET | Setup service on the server | 200. It is the health check path of the ALB target group and is not routed from CloudFront |
-| every other path | any | CloudFront Function, then Orca | Passed to Orca with a valid cookie. Without one: 401 with the login page for HTML requests and 401 for other requests, including the WebSocket upgrade. Before a password is set: 401 with the setup page for HTML requests and 503 for other requests |
+| every other path | any | CloudFront Function, then Orca | Passed to Orca with a valid cookie. Without one: 401 with the login page for HTML requests and 401 for other requests, including the WebSocket upgrade. With `allowNativeClients=true` a WebSocket request (GET with `Sec-WebSocket-Key` and `Sec-WebSocket-Version`) is passed to Orca without the cookie. Before a password is set: 401 with the setup page for HTML requests and 503 for other requests |
 
 Passwords travel as base64 of the UTF-8 text in the request headers `x-orca-password` and `x-orca-password-confirm`, and the setup code in `x-orca-setup-code`.
 
@@ -117,6 +120,8 @@ Terraform 배포의 옵션과 변수는 [terraform.md](terraform.md#옵션과-�
 
 전용 서버의 CDK context: `useExistingVpc=true`와 `vpcId=<id>`(기존 VPC), `vpcCidr`(새 VPC의 CIDR), `skipVpcEndpoints=true`, `passwordGate=false`(암호 게이트 비활성화, `deploy_orca.sh --no-password-gate`), `pairingOutput=false`(페어링 링크를 출력에서 제외, `--no-pairing-output`), `pairingRefresh`(값이 바뀌면 배포 때 링크를 다시 읽음), `roleNameSuffix`, `stackName`.
 
+데스크톱 Orca 앱을 위한 CDK context(두 스택 공통): `allowNativeClients=true`(게이트가 쿠키 없는 WebSocket 요청을 통과시킴, `deploy_orca.sh --allow-native-clients`)와 `webAclArn=<arn>`(us-east-1의 CLOUDFRONT 범위 WAF web ACL을 배포에 연결, `--web-acl-arn`). 둘 다 기본은 꺼져 있고 `deploy_orca.sh`는 이전 배포에서 이어받지 않습니다. `edgeWaf=true`를 주면 앱이 us-east-1의 WAF 스택 `<stackName>-EdgeWaf`만 합성하고 `wafRateLimit`가 IP 주소 하나당 5분 요청 수 제한을 정합니다(기본 2000). `deploy_orca.sh --preview`는 배포를 실행하지 않고 변경 세트만 보여 줍니다.
+
 ## 출력
 
 아래 표는 CDK 스택의 출력입니다. Terraform 출력은 [Terraform 옵션과 변수](terraform.md#옵션과-변수)에 있습니다.
@@ -136,6 +141,7 @@ Terraform 배포의 옵션과 변수는 [terraform.md](terraform.md#옵션과-�
 | PasswordGateStoreArn | 접속 암호 게이트 KeyValueStore의 ARN (`set_password.sh`가 사용) |
 | PasswordGateSetupBundle | 서버가 내려받는 설정 서비스 번들의 S3 주소 |
 | EC2RoleName / SSMAccess / Architecture | 참고용 |
+| WebAclArn | (WAF 스택 `<스택 이름>-EdgeWaf`만) `deploy_orca.sh --web-acl-arn`에 넘길 web ACL의 ARN |
 
 ## EC2 IAM 역할
 
@@ -157,6 +163,6 @@ Terraform 배포의 옵션과 변수는 [terraform.md](terraform.md#옵션과-�
 | `/__gate/logout` | 모두 | CloudFront Function | `/`로 302, 쿠키 삭제 (암호가 설정된 경우) |
 | `/__gate/setup` | POST | 서버의 설정 서비스(포트 6769), 암호가 없는 동안만 | 암호를 저장하면 204, 설정 코드가 틀리면 401, 암호가 조건에 맞지 않으면 400, 이미 설정을 마쳤으면 409, 코드를 20번 틀린 뒤에는 423, KeyValueStore를 읽거나 쓰지 못하면 502. 암호가 생긴 뒤에는 CloudFront Function이 409로 응답 |
 | `/__gate/health` | GET | 서버의 설정 서비스 | 200. ALB 대상 그룹의 상태 확인 경로이며 CloudFront에서는 이 경로로 가지 않음 |
-| 그 밖의 모든 경로 | 모두 | CloudFront Function, 그다음 Orca | 쿠키가 유효하면 Orca로 전달. 쿠키가 없으면 HTML 요청에는 로그인 페이지와 함께 401, WebSocket 업그레이드를 포함한 다른 요청에는 401. 암호를 정하기 전에는 HTML 요청에 설정 페이지와 함께 401, 다른 요청에는 503 |
+| 그 밖의 모든 경로 | 모두 | CloudFront Function, 그다음 Orca | 쿠키가 유효하면 Orca로 전달. 쿠키가 없으면 HTML 요청에는 로그인 페이지와 함께 401, WebSocket 업그레이드를 포함한 다른 요청에는 401. `allowNativeClients=true`면 WebSocket 요청(`Sec-WebSocket-Key`와 `Sec-WebSocket-Version`이 있는 GET)은 쿠키 없이 Orca로 전달. 암호를 정하기 전에는 HTML 요청에 설정 페이지와 함께 401, 다른 요청에는 503 |
 
 암호는 UTF-8 문자열을 base64로 바꿔 요청 헤더 `x-orca-password`와 `x-orca-password-confirm`에 싣고 설정 코드는 `x-orca-setup-code`에 싣습니다.

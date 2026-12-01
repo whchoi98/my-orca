@@ -13,6 +13,9 @@ import cf from 'cloudfront';
 const crypto = require('crypto');
 const kvs = cf.kvs();
 
+// Set at synth (allowNativeClients): cookieless WebSocket for desktop Orca, see orca-front-door.ts.
+const ALLOW_NATIVE_WEBSOCKET = false;
+
 const COOKIE = 'orca_gate';
 const MAX_AGE = 7 * 24 * 3600;
 const ATTRS = 'Path=/; Secure; HttpOnly; SameSite=Lax';
@@ -115,7 +118,8 @@ const SETUP_PAGE = page('Orca 접속 암호 설정', '처음 접속입니다. �
 
 async function handler(event) {
   const request = event.request;
-  const isWebSocket = header(request, 'upgrade').toLowerCase() === 'websocket';
+  // Upgrade is never exposed to functions.
+  const isWebSocket = header(request, 'sec-websocket-key') !== '' && header(request, 'sec-websocket-version') !== '';
   const wantsHtml = !isWebSocket && request.method === 'GET' && header(request, 'accept').indexOf('text/html') !== -1;
   const config = await readConfig();
 
@@ -145,6 +149,10 @@ async function handler(event) {
       headers: { location: { value: '/' }, 'cache-control': { value: 'no-store' } },
       cookies: { [COOKIE]: { value: '', attributes: ATTRS + '; Max-Age=0' } },
     };
+  }
+  if (ALLOW_NATIVE_WEBSOCKET && isWebSocket && request.method === 'GET' && !request.uri.startsWith('/__gate/')) {
+    delete request.cookies[COOKIE];
+    return request;
   }
   if (hasValidCookie(request, config.signKey)) {
     delete request.cookies[COOKIE]; // the origin never needs the gate cookie
