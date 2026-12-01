@@ -26,7 +26,7 @@ Orca 서버의 AWS 리소스와 서버 설치를 정의하는 CDK(TypeScript) �
 | `test/pairing_test.py` | 페어링 핸들러와 조회 스크립트 시험 |
 | `test/host_install_test.py` | 설치 커스텀 리소스와 설치 스크립트의 안전장치 시험 |
 | `test/upgrade_test.py` | 루트의 `upgrade_orca.sh` 시험(가짜 aws, curl, deploy) |
-| `test/deploy_test.py` | 루트의 `deploy_orca.sh`와 대화형 안내(`deploy_guide.sh`) 시험(가짜 aws, curl, npm, npx). 메뉴, 기존 VPC의 서브넷 분류, 기존 스택의 설정 이어받기 |
+| `test/deploy_test.py` | 루트의 `deploy_orca.sh`와 대화형 안내(`deploy_guide.sh`) 시험(가짜 aws, curl, npm, npx). 메뉴, 기존 VPC의 서브넷 분류, 기존 스택의 설정 이어받기, 데스크톱 앱 옵션, `--preview` |
 | `package.json` | 의존성과 `npm test`. 시험 파일 여섯 개를 차례로 실행 |
 | `cdk.json` | CDK 앱 실행 명령과 기능 플래그 |
 

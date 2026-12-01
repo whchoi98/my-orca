@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
 ### Added
 
 - Add a dedicated server stack that creates a VPC, an ALB, a CloudFront distribution and a private EC2 instance running `orca-ide serve`
@@ -65,6 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
 ### Added
 
 - VPC, ALB, CloudFront 배포, `orca-ide serve`를 실행하는 Private EC2를 만드는 전용 서버 스택 추가
@@ -102,3 +106,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RPM을 `--oldpackage`로 설치해 이전 버전을 다시 설치할 수 있게 하여 기존 서버에서 실패한 업그레이드의 롤백 수정
 - `scripts/setup.sh`가 `deploy_guide.sh`에 실행 권한을 줘서 저장소를 받은 직후의 작업 트리가 변경으로 잡히던 문제 수정
 - Orca 1.4.284가 로그 문구를 `app.asar`에 두지 않아 업그레이드 런북의 사전 점검이 `app.asar.unpacked`도 찾도록 수정
+
+[Unreleased]: https://github.com/whchoi98/my-orca/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/whchoi98/my-orca/releases/tag/v1.0.0
